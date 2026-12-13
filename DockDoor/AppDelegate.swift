@@ -33,10 +33,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let state = UpdaterState()
         updaterState = state
 
-        let anUpdaterController = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: state, userDriverDelegate: nil)
+        let anUpdaterController = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: state, userDriverDelegate: nil)
         updaterController = anUpdaterController
 
-        state.updater = anUpdaterController.updater
 
         super.init()
 
@@ -106,10 +105,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 dockLocker = DockLocker()
             }
 
-            if updater.automaticallyChecksForUpdates {
-                print("AppDelegate: Automatic updates enabled, checking in background.")
-                updater.checkForUpdatesInBackground()
-            }
+
         }
 
         Task(priority: .high) { [weak self] in
@@ -184,7 +180,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        if let icon = NSImage(named: .logo) {
+        if let icon = NSImage(systemSymbolName: "rectangle.stack", accessibilityDescription: "Orbit Dock") {
             let iconSize = NSStatusBar.system.thickness * 0.9
             let resizedIcon = icon.resizedToFit(in: NSSize(width: iconSize, height: iconSize))
             resizedIcon.isTemplate = true
@@ -203,13 +199,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         actionsItem.submenu = windowActionsMenu.menu
         menu.addItem(actionsItem)
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: String(localized: "Check for Updates…"), action: #selector(checkForUpdatesWrapper), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: String(localized: "Support DockDoor"), action: #selector(openDonationPage), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: String(localized: "Get DockDoor Pro…"), action: #selector(openProPage), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: String(localized: "Leave a Review"), action: #selector(openReviewPage), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "Versões do Orbit Dock…", action: #selector(checkForUpdatesWrapper), keyEquivalent: ""))
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: String(localized: "Restart DockDoor"), action: #selector(restartAppWrapper), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: String(localized: "Quit DockDoor"), action: #selector(quitAppWrapper), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: "Reiniciar Orbit Dock", action: #selector(restartAppWrapper), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "Encerrar Orbit Dock", action: #selector(quitAppWrapper), keyEquivalent: "q"))
         button.menu = menu
     }
 
@@ -234,7 +227,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func checkForUpdatesWrapper() {
-        updater.checkForUpdates()
+        NSWorkspace.shared.open(Links.orbitReleases)
     }
 
     @objc private func openDonationPage() {

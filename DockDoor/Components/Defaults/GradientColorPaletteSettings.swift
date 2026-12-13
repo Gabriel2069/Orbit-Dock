@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct GradientColorPaletteSettings: Preferences {
-    var colors: [String] = ["#A040A0", "#4040FF", "#40A040", "#FFFF60", "#A040A0", "#FF4040", "#FFC040", "#FFB0B8"]
-    var speed = 0.45
+    var colors: [String] = ["#151526", "#25213D", "#373263", "#5C6BFF", "#9E54F5", "#514A93"]
+    var speed = 0.20
     var blur = 0.75
 }

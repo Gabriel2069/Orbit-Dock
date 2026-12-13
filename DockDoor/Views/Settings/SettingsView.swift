@@ -30,7 +30,7 @@ class SettingsManager: NSObject, ObservableObject {
             window.isReleasedWhenClosed = true
 
             window.delegate = self
-            window.title = ""
+            window.title = "Orbit Dock"
             window.toolbarStyle = .unified
 
             let toolbar = NSToolbar(identifier: "SettingsToolbar")
@@ -58,7 +58,7 @@ class SettingsManager: NSObject, ObservableObject {
         let mainMenu = NSMenu()
 
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: String(localized: "Quit DockDoor"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Encerrar Orbit Dock", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         mainMenu.addItem(NSMenuItem(submenu: appMenu))
 
         let editMenu = NSMenu(title: String(localized: "Edit"))
@@ -193,7 +193,23 @@ struct SettingsView: View {
             selectedTab = tab
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            searchField
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    Image(systemName: "rectangle.stack.fill")
+                        .font(.system(size: 23, weight: .medium))
+                        .foregroundStyle(Color.accentColor)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Orbit Dock").font(.headline)
+                        Text("MIDNIGHT").font(.system(size: 9, weight: .semibold, design: .monospaced))
+                            .tracking(2)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 10)
+                searchField
+            }
         }
         .frame(minWidth: 230, maxWidth: 230)
         .modifier(HideSidebarToggleModifier())
@@ -263,6 +279,10 @@ struct SettingsView: View {
                         }
                     }
             }
+        }
+        .background {
+            LinearGradient(colors: [Color.accentColor.opacity(0.09), Color.clear], startPoint: .topLeading, endPoint: .bottomTrailing)
+                .allowsHitTesting(false)
         }
         .navigationTitle(Text(verbatim: toolbarTitle))
         .navigationSubtitle(Text(verbatim: toolbarSubtitle))

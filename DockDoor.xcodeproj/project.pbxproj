@@ -1436,7 +1436,7 @@
 				DEVELOPMENT_TEAM = 2Q775S63Q3;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.5;
-				PRODUCT_BUNDLE_IDENTIFIER = com.ethanbills.DockDoorTests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gabriel2069.orbitdockTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -1455,7 +1455,7 @@
 				DEVELOPMENT_TEAM = 2Q775S63Q3;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.5;
-				PRODUCT_BUNDLE_IDENTIFIER = com.ethanbills.DockDoorTests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gabriel2069.orbitdockTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -1616,11 +1616,11 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = DockDoor/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = DockDoor;
+				INFOPLIST_KEY_CFBundleDisplayName = "Orbit Dock";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSUIElement = YES;
-				INFOPLIST_KEY_NSAppleEventsUsageDescription = "DockDoor uses AppleEvents to fetch music info from Music and Spotify.";
-				INFOPLIST_KEY_NSCalendarsUsageDescription = "DockDoor uses EventKit to fetch task info from Calendar.";
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "O Orbit Dock usa Apple Events para consultar informações de mídia do Music e Spotify.";
+				INFOPLIST_KEY_NSCalendarsUsageDescription = "O Orbit Dock usa EventKit para exibir informações do Calendário.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1711,7 +1711,7 @@
 					"-Xlinker",
 					_$$s7SwiftUI6_GlassV8monogramACvgZ,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.ethanbills.DockDoor.debug;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gabriel2069.orbitdock.debug;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				RUNTIME_EXCEPTION_ALLOW_DYLD_ENVIRONMENT_VARIABLES = NO;
@@ -1751,11 +1751,11 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = DockDoor/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = DockDoor;
+				INFOPLIST_KEY_CFBundleDisplayName = "Orbit Dock";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSUIElement = YES;
-				INFOPLIST_KEY_NSAppleEventsUsageDescription = "DockDoor uses AppleEvents to fetch music info from Music and Spotify.";
-				INFOPLIST_KEY_NSCalendarsUsageDescription = "DockDoor uses EventKit to fetch task info from Calendar.";
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "O Orbit Dock usa Apple Events para consultar informações de mídia do Music e Spotify.";
+				INFOPLIST_KEY_NSCalendarsUsageDescription = "O Orbit Dock usa EventKit para exibir informações do Calendário.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1846,7 +1846,7 @@
 					"-Xlinker",
 					_$$s7SwiftUI6_GlassV8monogramACvgZ,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.ethanbills.DockDoor;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gabriel2069.orbitdock;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				RUNTIME_EXCEPTION_ALLOW_DYLD_ENVIRONMENT_VARIABLES = NO;
 				RUNTIME_EXCEPTION_ALLOW_JIT = NO;

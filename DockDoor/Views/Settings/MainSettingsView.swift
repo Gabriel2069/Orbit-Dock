@@ -11,7 +11,6 @@ struct MainSettingsView: View {
 
     var body: some View {
         SettingsFormView {
-            DockDoorProBanner()
             supportAndContributionsSection
             applicationBasicsSection
             activeAppIndicatorSection
@@ -32,7 +31,7 @@ struct MainSettingsView: View {
 
     private var applicationBasicsSection: some View {
         SettingsSection("Application Basics") {
-            LaunchAtLogin.Toggle(String(localized: "Launch DockDoor at login"))
+            LaunchAtLogin.Toggle("Iniciar Orbit Dock ao entrar")
                 .settingsSearchTarget("general.launchAtLogin")
 
             Toggle(isOn: $showMenuBarIcon, label: { Text("Show menu bar icon") })
@@ -100,7 +99,7 @@ struct MainSettingsView: View {
             }
             .settingsAnnotation("Every setting goes back to its default. This can't be undone.")
 
-            LabeledContent("Quit DockDoor") {
+            LabeledContent("Encerrar Orbit Dock") {
                 Button("Quit") { (NSApplication.shared.delegate as! AppDelegate).quitApp() }
                     .buttonStyle(.settings)
             }

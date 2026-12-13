@@ -59,7 +59,7 @@ struct DockStyleModifier: ViewModifier {
                 ZStack {
                     glassBackground
                     if let hc = highlightColor {
-                        FluidGradient(blobs: hc.generateShades(count: 3), highlights: hc.generateShades(count: 3), speed: 0.5, blur: 0.75)
+                        RadialGradient(colors: [hc, hc.opacity(0.15), .clear], center: .topLeading, startRadius: 0, endRadius: 240)
                             .opacity(0.2 * backgroundOpacity)
                     }
                 }

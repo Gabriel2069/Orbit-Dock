@@ -73,8 +73,8 @@ extension Defaults.Keys {
     static let enableLivePreview = Key<Bool>("enableLivePreview", default: false)
     static let enableLivePreviewForDock = Key<Bool>("enableLivePreviewForDock", default: true)
     static let enableLivePreviewForWindowSwitcher = Key<Bool>("enableLivePreviewForWindowSwitcher", default: false)
-    static let dockLivePreviewQuality = Key<LivePreviewQuality>("dockLivePreviewQuality", default: .high)
-    static let dockLivePreviewFrameRate = Key<LivePreviewFrameRate>("dockLivePreviewFrameRate", default: .fps24)
+    static let dockLivePreviewQuality = Key<LivePreviewQuality>("dockLivePreviewQuality", default: .low)
+    static let dockLivePreviewFrameRate = Key<LivePreviewFrameRate>("dockLivePreviewFrameRate", default: .fps15)
     static let windowSwitcherLivePreviewQuality = Key<LivePreviewQuality>("windowSwitcherLivePreviewQuality", default: .low)
     static let windowSwitcherLivePreviewFrameRate = Key<LivePreviewFrameRate>("windowSwitcherLivePreviewFrameRate", default: .fps10)
     static let windowSwitcherLivePreviewScope = Key<WindowSwitcherLivePreviewScope>("windowSwitcherLivePreviewScope", default: .selectedAppWindows)
@@ -189,7 +189,7 @@ extension Defaults.Keys {
     static let previewShadowOpacity = Key<CGFloat>("previewShadowOpacity", default: 0.2)
     static let useOpaquePreviewBackground = Key<Bool>("useOpaquePreviewBackground", default: false)
     static let customBackgroundColor = Key<Color?>("customBackgroundColor", default: nil)
-    static let appAppearanceMode = Key<AppAppearanceMode>("appAppearanceMode", default: .system)
+    static let appAppearanceMode = Key<AppAppearanceMode>("appAppearanceMode", default: .dark)
     static let showActiveWindowBorder = Key<Bool>("showActiveWindowBorder", default: false)
 
     // MARK: - Glass Effect
@@ -199,7 +199,7 @@ extension Defaults.Keys {
     static let dockGlassRefraction = Key<Bool>("dockGlassRefraction", default: true)
     static let dockGlassOpacity = Key<CGFloat>("dockGlassOpacity", default: 0.95)
     static let dockGlassBlurRadius = Key<CGFloat>("dockGlassBlurRadius", default: 0)
-    static let dockGlassSaturation = Key<CGFloat>("dockGlassSaturation", default: 1.8)
+    static let dockGlassSaturation = Key<CGFloat>("dockGlassSaturation", default: 1.2)
     static let dockGlassVariant = Key<Int>("dockGlassVariant", default: 4)
     static let dockBackgroundTintOpacity = Key<CGFloat>("dockBackgroundTintOpacity", default: 0.18)
     static let dockBackgroundBorderOpacity = Key<CGFloat>("dockBackgroundBorderOpacity", default: 0.15)
