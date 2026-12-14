@@ -214,17 +214,29 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         button.action = #selector(statusBarButtonClicked(_:))
         button.target = self
 
+        button.toolTip = "Orbit Dock"
+        button.setAccessibilityLabel("Orbit Dock")
+
         let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: String(localized: "Open Settings"), action: #selector(openSettingsWindow(_:)), keyEquivalent: ""))
+        func addAction(_ title: String, symbol: String, action: Selector, key: String = "") {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            item.target = self
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            item.image?.isTemplate = true
+            menu.addItem(item)
+        }
+        addAction("Ajustes…", symbol: "gearshape", action: #selector(openSettingsWindow(_:)))
         menu.addItem(NSMenuItem.separator())
         let actionsItem = NSMenuItem(title: windowActionsMenu.menu.title, action: nil, keyEquivalent: "")
         actionsItem.submenu = windowActionsMenu.menu
+        actionsItem.image = NSImage(systemSymbolName: "rectangle.stack", accessibilityDescription: nil)
+        actionsItem.image?.isTemplate = true
         menu.addItem(actionsItem)
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: "Verificar atualizações…", action: #selector(checkForUpdatesWrapper), keyEquivalent: ""))
+        addAction("Buscar atualizações…", symbol: "arrow.triangle.2.circlepath", action: #selector(checkForUpdatesWrapper))
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: "Reiniciar Orbit Dock", action: #selector(restartAppWrapper), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: "Encerrar Orbit Dock", action: #selector(quitAppWrapper), keyEquivalent: "q"))
+        addAction("Reiniciar Orbit Dock", symbol: "arrow.clockwise", action: #selector(restartAppWrapper))
+        addAction("Encerrar Orbit Dock", symbol: "power", action: #selector(quitAppWrapper), key: "q")
         button.menu = menu
     }
 

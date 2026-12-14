@@ -39,7 +39,8 @@ struct SettingsSidebar: View {
                         switch row {
                         case let .heading(section):
                             Text(verbatim: section.localizedTitle)
-                                .font(.subheadline.weight(.semibold))
+                                .font(.system(size: 10, weight: .semibold))
+                                .tracking(0.8)
                                 .foregroundStyle(.secondary)
                                 .padding(.top, 12)
                                 .padding(.bottom, 4)
@@ -79,10 +80,13 @@ private struct SettingsSidebarTabRow: View {
     let isSelected: Bool
     let select: () -> Void
 
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
-    private static let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+    private static let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
 
     var body: some View {
         Button(action: select) {
@@ -93,17 +97,17 @@ private struct SettingsSidebarTabRow: View {
                     .lineLimit(1)
             } icon: {
                 Image(systemName: tab.systemImage)
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 18)
+                    .foregroundStyle(OrbitDockOptics.accent(scheme))
+                    .frame(width: 24, height: 24)
+                    .background(OrbitDockSurface(radius: 8, selected: isSelected))
             }
             .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
             .background {
                 if isSelected {
-                    Self.shape
-                        .fill(.quaternary.opacity(reduceTransparency ? 0.65 : 0.45))
-                        .overlay(Self.shape.fill(Color.accentColor.opacity(reduceTransparency ? 0.35 : 0.22)))
-                        .overlay(Self.shape.strokeBorder(Color.accentColor.opacity(reduceTransparency ? 0.42 : 0.28), lineWidth: 1))
+                    OrbitDockSurface(radius: 12, selected: true)
+                } else if hovered {
+                    Self.shape.fill(OrbitDockOptics.accent(scheme).opacity(reduceTransparency ? 0.16 : 0.09))
                 }
             }
             .overlay {
@@ -111,9 +115,17 @@ private struct SettingsSidebarTabRow: View {
                     Self.shape.strokeBorder(.primary, lineWidth: 1.5)
                 }
             }
+            .overlay(alignment: .leading) {
+                Capsule().fill(OrbitDockOptics.accent(scheme))
+                    .frame(width: 3, height: 17)
+                    .opacity(isSelected ? 1 : 0)
+                    .allowsHitTesting(false)
+            }
             .contentShape(Self.shape)
         }
         .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hovered)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

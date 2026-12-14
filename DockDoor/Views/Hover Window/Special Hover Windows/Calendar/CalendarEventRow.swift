@@ -40,7 +40,7 @@ struct CalendarEventRow: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .frame(maxWidth: .infinity, minHeight: CalendarLayout.embeddedEventHeight, alignment: .leading)
-        .background(Color.gray.opacity(0.08))
+        .background(Color.accentColor.opacity(0.07))
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
@@ -76,7 +76,7 @@ struct CalendarEventRow: View {
         }
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
-        .background(Color.gray.opacity(0.14))
+        .background(Color.accentColor.opacity(0.10))
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)

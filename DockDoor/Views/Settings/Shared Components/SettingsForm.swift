@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsFormView<Content: View, Header: View>: View {
     @Environment(\.settingsScrollTarget) private var scrollTarget
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let content: Content
     let header: Header
 
@@ -16,6 +17,7 @@ struct SettingsFormView<Content: View, Header: View>: View {
                 content
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
             .modifier(SoftTopScrollEdge())
             .safeAreaInset(edge: .top, spacing: 0) {
                 if Header.self != EmptyView.self {
@@ -23,14 +25,14 @@ struct SettingsFormView<Content: View, Header: View>: View {
                         .padding(.horizontal, 20)
                         .padding(.top, 12)
                         .padding(.bottom, 6)
-                        .background(Color(nsColor: .windowBackgroundColor))
+                        .background(OrbitDockSurface(radius: 19))
                         .allowsHitTesting(false)
                 }
             }
             .onChange(of: scrollTarget) { target in
                 guard let target else { return }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                    withAnimation(.easeInOut(duration: 0.3)) {
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.26)) {
                         proxy.scrollTo(target, anchor: .center)
                     }
                 }
@@ -38,13 +40,13 @@ struct SettingsFormView<Content: View, Header: View>: View {
             .onAppear {
                 guard let target = scrollTarget else { return }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                    withAnimation(.easeInOut(duration: 0.3)) {
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.26)) {
                         proxy.scrollTo(target, anchor: .center)
                     }
                 }
             }
         }
-        .frame(minWidth: 650, idealWidth: 700, minHeight: 650)
+        .frame(minWidth: 650, idealWidth: 700, maxHeight: .infinity)
     }
 }
 
@@ -80,6 +82,7 @@ struct SettingsSection<Content: View>: View {
             content
         } header: {
             Text(title)
+                .font(.system(size: 13, weight: .semibold))
         } footer: {
             if let footer {
                 Text(footer)
@@ -92,11 +95,7 @@ struct SettingsSection<Content: View>: View {
 
 struct SettingsButtonStyle: PrimitiveButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        if #available(macOS 26.0, *) {
-            Button(configuration).buttonStyle(.glass)
-        } else {
-            Button(configuration).buttonStyle(.bordered)
-        }
+        Button(configuration).buttonStyle(OrbitDockSettingsButtonStyle())
     }
 }
 

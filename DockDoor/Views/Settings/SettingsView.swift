@@ -19,12 +19,12 @@ class SettingsManager: NSObject, ObservableObject {
             let settingsView = SettingsView(updaterState: updaterState)
             let hostingController = NSHostingController(rootView: settingsView)
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 900, height: 600),
+                contentRect: NSRect(x: 0, y: 0, width: 980, height: 710),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                 backing: .buffered,
                 defer: false
             )
-            window.minSize = NSSize(width: 750, height: 400)
+            window.minSize = NSSize(width: 900, height: 560)
 
             window.contentViewController = hostingController
             window.isReleasedWhenClosed = true
@@ -148,6 +148,7 @@ extension SettingsManager: NSWindowDelegate {
 }
 
 struct SettingsView: View {
+    @Environment(\.colorScheme) private var scheme
     @State private var selectedTab = SettingsTab.general
     @StateObject private var searchEngine = SettingsSearchEngine()
     @State private var scrollTarget: String?
@@ -214,6 +215,9 @@ struct SettingsView: View {
                 searchField
             }
         }
+        .padding(.vertical, 10)
+        .background(OrbitDockSurface(radius: 22))
+        .padding(8)
         .frame(minWidth: 230, maxWidth: 230)
         .modifier(HideSidebarToggleModifier())
     }
@@ -246,22 +250,34 @@ struct SettingsView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
-        .background {
-            if #available(macOS 26.0, *) {
-                Color.clear
-                    .glassEffect(in: Capsule())
-            } else {
-                Capsule()
-                    .fill(Color.primary.opacity(0.07))
-            }
-        }
+        .background(OrbitDockSurface(radius: 16))
         .padding(.horizontal, 10)
         .padding(.top, 2)
         .padding(.bottom, 8)
     }
 
     private var detail: some View {
-        Group {
+        VStack(spacing: 0) {
+            if !isSearching {
+                HStack(alignment: .center, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(verbatim: selectedTab.localizedTitle)
+                            .font(.system(size: 26, weight: .semibold))
+                            .lineLimit(2)
+                        Text(verbatim: selectedTab.localizedSubtitle)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 8)
+                    OrbitDockModuleArtwork(symbol: selectedTab.systemImage)
+                }
+                .padding(20)
+                .background(OrbitDockSurface(radius: 25))
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 4)
+            }
             if isSearching {
                 SettingsSearchResultsView(engine: searchEngine) { item in
                     selectedTab = SettingsTab(rawValue: item.tab) ?? .general
@@ -283,12 +299,10 @@ struct SettingsView: View {
                     }
             }
         }
-        .background {
-            LinearGradient(colors: [Color.accentColor.opacity(0.09), Color.clear], startPoint: .topLeading, endPoint: .bottomTrailing)
-                .allowsHitTesting(false)
-        }
-        .navigationTitle(Text(verbatim: toolbarTitle))
-        .navigationSubtitle(Text(verbatim: toolbarSubtitle))
+        .background(OrbitDockBackdrop())
+        .tint(OrbitDockOptics.accent(scheme))
+        .navigationTitle(Text(verbatim: isSearching ? toolbarTitle : "Orbit Dock"))
+        .navigationSubtitle(Text(verbatim: isSearching ? "" : "Midnight"))
     }
 
     @ViewBuilder
@@ -316,5 +330,30 @@ private struct HideSidebarToggleModifier: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+
+private struct OrbitDockModuleArtwork: View {
+    @Environment(\.colorScheme) private var scheme
+    let symbol: String
+    var body: some View {
+        ZStack {
+            OrbitDockSurface(radius: 15)
+                .frame(width: 86, height: 53)
+                .rotationEffect(.degrees(-9))
+                .offset(x: -14, y: 8)
+            RoundedRectangle(cornerRadius: 16)
+                .fill(LinearGradient(colors: [OrbitDockOptics.accent(scheme), OrbitDockOptics.panel(scheme), OrbitDockOptics.accent(scheme).opacity(0.65)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: 90, height: 59)
+            OrbitDockSurface(radius: 13, selected: true)
+                .frame(width: 84, height: 53)
+            Image(systemName: symbol)
+                .font(.system(size: 28, weight: .medium))
+                .foregroundStyle(OrbitDockOptics.accent(scheme))
+        }
+        .frame(width: 115, height: 76)
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
     }
 }

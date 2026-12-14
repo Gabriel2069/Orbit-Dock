@@ -11,10 +11,10 @@ struct MainSettingsView: View {
 
     var body: some View {
         SettingsFormView {
-            supportAndContributionsSection
             applicationBasicsSection
             activeAppIndicatorSection
             backupAndRestoreSection
+            supportAndContributionsSection
             resetAndQuitSection
         }
     }

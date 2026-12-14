@@ -58,7 +58,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          VERSION=1.1.3
+          VERSION=1.2.0
           (cd dist && sha256sum -c SHA256SUMS.txt)
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "Version already published; increment version for new builds."
@@ -66,4 +66,4 @@ jobs:
           fi
           gh release create "v$VERSION" "dist/OrbitDock-$VERSION.dmg" "dist/OrbitDock-$VERSION.zip" dist/SHA256SUMS.txt \
             --target "$GITHUB_SHA" --title "Orbit Dock $VERSION" --latest \
-            --notes "Apple Silicon · PT-BR · Orbit Midnight. Assinatura ad hoc, sem notarização. Atualizações consultadas no GitHub, com instalação confirmada. Segurança: validação de bibliotecas restaurada no processo principal; ponte de mídia separada, com verificação de integridade, hardened runtime e testes dos pacotes finais. Inclui melhorias funcionais 1.1. Sem certificação integral ou validação física."
+            --notes "Apple Silicon · PT-BR · Orbit Midnight. Assinatura ad hoc, sem notarização. Atualizações consultadas no GitHub, com instalação confirmada. Segurança: validação de bibliotecas restaurada no processo principal; ponte de mídia separada, com verificação de integridade, hardened runtime e testes dos pacotes finais. Orbit Midnight 1.0: ajustes, prévias, alternador, widgets e menu nativo refinados. Preserva segurança da 1.1.3. Sem certificação integral ou validação física."
