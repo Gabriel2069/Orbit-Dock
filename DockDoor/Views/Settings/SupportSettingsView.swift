@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SupportSettingsView: View {
     @ObservedObject var updaterState: UpdaterState
+    @AppStorage("orbitAutomaticUpdateChecks") private var automaticUpdates = true
     @StateObject private var permissionsChecker = PermissionsChecker()
 
     init(updaterState: UpdaterState) {
@@ -50,14 +51,18 @@ struct SupportSettingsView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Orbit Dock · versão \(updaterState.currentVersion)")
                         .font(.headline)
-                    Text("As atualizações automáticas estão desativadas até a configuração de uma assinatura própria do Orbit.")
+                    Text("Consulta automática das versões estáveis no GitHub. A instalação exige sua confirmação.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
+                Button("Verificar agora") { Task { @MainActor in OrbitUpdater.shared.check(manual: true) } }
                 Link("Ver versões", destination: Links.orbitReleases)
             }
             .settingsSearchTarget("support.checkForUpdates")
+
+            Toggle("Verificar atualizações automaticamente", isOn: $automaticUpdates)
+                .settingsSearchTarget("support.automaticUpdates")
 
             DebugLoggingRow()
                 .settingsSearchTarget("support.debugLogging")

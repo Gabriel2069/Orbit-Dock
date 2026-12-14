@@ -43,6 +43,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ aNotification: Notification) {
+        Task { @MainActor in OrbitUpdater.shared.start() }
         applyAppearanceMode(Defaults[.appAppearanceMode])
 
         reconcileImagePreviewWithPermission()
@@ -201,7 +202,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         actionsItem.submenu = windowActionsMenu.menu
         menu.addItem(actionsItem)
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: "Versões do Orbit Dock…", action: #selector(checkForUpdatesWrapper), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "Verificar atualizações…", action: #selector(checkForUpdatesWrapper), keyEquivalent: ""))
         menu.addItem(NSMenuItem.separator())
         menu.addItem(NSMenuItem(title: "Reiniciar Orbit Dock", action: #selector(restartAppWrapper), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Encerrar Orbit Dock", action: #selector(quitAppWrapper), keyEquivalent: "q"))
@@ -229,7 +230,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func checkForUpdatesWrapper() {
-        NSWorkspace.shared.open(Links.orbitReleases)
+        Task { @MainActor in OrbitUpdater.shared.check(manual: true) }
     }
 
     @objc private func openDonationPage() {
