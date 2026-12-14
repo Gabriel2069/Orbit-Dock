@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION=1.1.0
+VERSION=1.1.1
 mkdir -p build
 xcodebuild -project DockDoor.xcodeproj -scheme DockDoor -configuration Release \
   -destination 'generic/platform=macOS' -derivedDataPath build/DerivedData \
@@ -20,6 +20,13 @@ test -f "$APP/Contents/Resources/orbit-update.sh"
 test -d "$APP/Contents/Resources/pt-BR.lproj"
 codesign --verify --deep --strict "$APP"
 lipo "$APP/Contents/MacOS/DockDoor" -verify_arch arm64
+# Reject stale updater linkage and exercise dyld on the actual signed binary.
+if otool -L "$APP/Contents/MacOS/DockDoor" | grep -qi Sparkle; then
+  echo "Unexpected Sparkle linkage" >&2
+  exit 1
+fi
+test ! -e "$APP/Contents/Frameworks/Sparkle.framework"
+"$APP/Contents/MacOS/DockDoor" --orbit-launch-smoke-test
 rm -rf build/dmg
 mkdir -p build/dmg
 ditto "$APP" "build/dmg/Orbit Dock.app"

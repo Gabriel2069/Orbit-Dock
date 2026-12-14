@@ -1,7 +1,6 @@
 import ApplicationServices
 import Cocoa
 import Defaults
-import Sparkle
 import SwiftUI
 
 class AppDelegate: NSObject, NSApplicationDelegate {
@@ -16,12 +15,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusBarItem: NSStatusItem?
     private var memoryPressureSource: DispatchSourceMemoryPressure?
     private let windowActionsMenu = WindowActionsMenuController()
-    private var updaterController: SPUStandardUpdaterController
+
     @ObservedObject var updaterState: UpdaterState
 
-    var updater: SPUUpdater {
-        updaterController.updater
-    }
 
     #if DEBUG
         private var debugHarness: DebugTestHarness?
@@ -34,8 +30,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let state = UpdaterState()
         updaterState = state
 
-        let anUpdaterController = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: state, userDriverDelegate: nil)
-        updaterController = anUpdaterController
 
 
         super.init()
