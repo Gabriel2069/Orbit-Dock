@@ -1,4 +1,5 @@
 import AppKit
+import Defaults
 import Foundation
 
 // MARK: - Shared Command Logic
@@ -426,6 +427,7 @@ enum DockDoorCommands {
 @objc(ShowPreviewCommand)
 class ShowPreviewCommand: NSScriptCommand {
     override func performDefaultImplementation() -> Any? {
+        guard Defaults[.allowExternalAutomation] else { return "error: Automação externa desativada nas configurações de privacidade do Orbit Dock." }
         let identifier = directParameter as? String ?? ""
         let identifierType = DockDoorCommands.AppIdentifierType(
             rawValue: (evaluatedArguments?["identifierType"] as? String ?? "name").lowercased()
@@ -463,6 +465,7 @@ class ShowPreviewCommand: NSScriptCommand {
 @objc(HidePreviewCommand)
 class HidePreviewCommand: NSScriptCommand {
     override func performDefaultImplementation() -> Any? {
+        guard Defaults[.allowExternalAutomation] else { return "error: Automação externa desativada nas configurações de privacidade do Orbit Dock." }
         DockDoorCommands.hidePreviewAsync()
         return "ok"
     }
@@ -471,6 +474,7 @@ class HidePreviewCommand: NSScriptCommand {
 @objc(ShowSwitcherCommand)
 class ShowSwitcherCommand: NSScriptCommand {
     override func performDefaultImplementation() -> Any? {
+        guard Defaults[.allowExternalAutomation] else { return "error: Automação externa desativada nas configurações de privacidade do Orbit Dock." }
         DockDoorCommands.showSwitcherAsync()
         return "ok"
     }
@@ -479,6 +483,7 @@ class ShowSwitcherCommand: NSScriptCommand {
 @objc(ListWindowsCommand)
 class ListWindowsCommand: NSScriptCommand {
     override func performDefaultImplementation() -> Any? {
+        guard Defaults[.allowExternalAutomation] else { return "error: Automação externa desativada nas configurações de privacidade do Orbit Dock." }
         let appIdentifier = directParameter as? String
         let identifierType = DockDoorCommands.AppIdentifierType(
             rawValue: (evaluatedArguments?["identifierType"] as? String ?? "name").lowercased()
@@ -495,6 +500,7 @@ class ListWindowsCommand: NSScriptCommand {
 @objc(ListAppsCommand)
 class ListAppsCommand: NSScriptCommand {
     override func performDefaultImplementation() -> Any? {
+        guard Defaults[.allowExternalAutomation] else { return "error: Automação externa desativada nas configurações de privacidade do Orbit Dock." }
         do {
             return try DockDoorCommands.listApps()
         } catch {
@@ -506,6 +512,7 @@ class ListAppsCommand: NSScriptCommand {
 @objc(GetActiveWindowCommand)
 class GetActiveWindowCommand: NSScriptCommand {
     override func performDefaultImplementation() -> Any? {
+        guard Defaults[.allowExternalAutomation] else { return "error: Automação externa desativada nas configurações de privacidade do Orbit Dock." }
         do {
             return try DockDoorCommands.getActiveWindow()
         } catch {
@@ -517,6 +524,7 @@ class GetActiveWindowCommand: NSScriptCommand {
 @objc(WindowActionCommand)
 class WindowActionCommand: NSScriptCommand {
     override func performDefaultImplementation() -> Any? {
+        guard Defaults[.allowExternalAutomation] else { return "error: Automação externa desativada nas configurações de privacidade do Orbit Dock." }
         guard let windowId = directParameter as? String else {
             return "error: Window ID required"
         }
@@ -540,6 +548,7 @@ class WindowActionCommand: NSScriptCommand {
 @objc(PositionWindowCommand)
 class PositionWindowCommand: NSScriptCommand {
     override func performDefaultImplementation() -> Any? {
+        guard Defaults[.allowExternalAutomation] else { return "error: Automação externa desativada nas configurações de privacidade do Orbit Dock." }
         guard let windowId = directParameter as? String else {
             return "error: Window ID required"
         }
@@ -560,13 +569,15 @@ class PositionWindowCommand: NSScriptCommand {
 @objc(GetHelpCommand)
 class GetHelpCommand: NSScriptCommand {
     override func performDefaultImplementation() -> Any? {
-        DockDoorCommands.getHelp()
+        guard Defaults[.allowExternalAutomation] else { return "error: Automação externa desativada nas configurações de privacidade do Orbit Dock." }
+        return DockDoorCommands.getHelp()
     }
 }
 
 @objc(ReserveScreenEdgeCommand)
 class ReserveScreenEdgeCommand: NSScriptCommand {
     override func performDefaultImplementation() -> Any? {
+        guard Defaults[.allowExternalAutomation] else { return "error: Automação externa desativada nas configurações de privacidade do Orbit Dock." }
         guard let reservation = ScreenReservation.parse(
             edge: directParameter as? String,
             thickness: (evaluatedArguments?["thickness"] as? NSNumber)?.doubleValue ?? 0,
@@ -582,6 +593,7 @@ class ReserveScreenEdgeCommand: NSScriptCommand {
 @objc(GetWindowCommand)
 class GetWindowCommand: NSScriptCommand {
     override func performDefaultImplementation() -> Any? {
+        guard Defaults[.allowExternalAutomation] else { return "error: Automação externa desativada nas configurações de privacidade do Orbit Dock." }
         guard let windowId = directParameter as? String else {
             return "error: Window ID required"
         }
@@ -597,6 +609,7 @@ class GetWindowCommand: NSScriptCommand {
 @objc(GetWindowsCommand)
 class GetWindowsCommand: NSScriptCommand {
     override func performDefaultImplementation() -> Any? {
+        guard Defaults[.allowExternalAutomation] else { return "error: Automação externa desativada nas configurações de privacidade do Orbit Dock." }
         let appIdentifier = directParameter as? String
         let identifierType = DockDoorCommands.AppIdentifierType(
             rawValue: (evaluatedArguments?["identifierType"] as? String ?? "name").lowercased()
@@ -645,7 +658,7 @@ extension WindowInfo {
             dict["appIndex"] = appIndex ?? 0
         }
 
-        if includeImage {
+        if includeImage, Defaults[.allowExternalAutomation], WindowUtil.shouldCaptureWindowImages() {
             dict["imageCapturedAt"] = iso8601Formatter.string(from: imageCapturedTime)
             if let cgImage = image {
                 let bitmapRep = NSBitmapImageRep(cgImage: cgImage)

@@ -609,7 +609,7 @@ extension WindowUtil {
         let spaces = windowID.cgsSpaces()
         let active = currentActiveSpaceIDs()
         let result = image.map { "\($0.width)x\($0.height)\(transparent ? " transparent" : "")\(clipped ? " clipped" : "")" } ?? "nil"
-        DebugLogger.log("captureWindowImage", details: "PID: \(pid), window: \(windowID), title: \(title ?? ""), image: \(result), bounds: \(bounds), onscreen: \(onscreen), spaces: \(spaces), activeSpaces: \(active.sorted()), quality: \(quality == .bestResolution ? "best" : "nominal")")
+        DebugLogger.log("captureWindowImage", details: "PID: \(pid), window: \(windowID), image: \(result), bounds: \(bounds), onscreen: \(onscreen), spaces: \(spaces), activeSpaces: \(active.sorted()), quality: \(quality == .bestResolution ? "best" : "nominal")")
     }
 
     private static func isFullyTransparent(_ image: CGImage) -> Bool {

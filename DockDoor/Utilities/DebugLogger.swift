@@ -8,7 +8,7 @@ enum DebugLogger {
     private static let queue = DispatchQueue(label: "DebugLogger", qos: .utility)
     private static let logFileURL: URL = {
         let tempDir = FileManager.default.temporaryDirectory
-        return tempDir.appendingPathComponent("DockDoor-Debug.log")
+        return tempDir.appendingPathComponent("OrbitDock-Debug.log")
     }()
 
     private static let timestampFormatter: DateFormatter = {
@@ -22,12 +22,22 @@ enum DebugLogger {
     private static func formattedTimestamp() -> String { timestampFormatter.string(from: Date()) }
 
     private static func writeToFile(_ line: String) {
-        os_log("%{public}@", log: log, type: .debug, line)
+        os_log("%{private}@", log: log, type: .debug, line)
 
         queue.async {
             guard let data = (line + "\n").data(using: .utf8) else { return }
 
-            if FileManager.default.fileExists(atPath: logFileURL.path) {
+            let maxBytes = 1_048_576
+            let fm = FileManager.default
+            let attributes = try? fm.attributesOfItem(atPath: logFileURL.path)
+            if let kind = attributes?[.type] as? FileAttributeType, kind != .typeRegular { return }
+            if let size = attributes?[.size] as? NSNumber,
+               size.intValue > maxBytes - min(data.count, maxBytes) {
+                try? fm.removeItem(at: logFileURL)
+            }
+            guard data.count <= maxBytes else { return }
+
+            if fm.fileExists(atPath: logFileURL.path) {
                 if let fileHandle = try? FileHandle(forWritingTo: logFileURL) {
                     fileHandle.seekToEndOfFile()
                     fileHandle.write(data)
@@ -35,6 +45,7 @@ enum DebugLogger {
                 }
             } else {
                 try? data.write(to: logFileURL, options: .atomic)
+                try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: logFileURL.path)
             }
         }
     }

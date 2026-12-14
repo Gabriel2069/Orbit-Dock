@@ -11,11 +11,11 @@
             var previewWindowCount: () -> Int
         }
 
-        private static let prefix = "com.ethanbills.DockDoor.debug."
-        private static let diagnosticsLog = "/tmp/DockDoor-Diagnostics.log"
-        private static let memoryLog = "/tmp/DockDoor-Memory.log"
-        private static let settingsLog = "/tmp/DockDoor-Settings.log"
-        private static let refreshLog = "/tmp/DockDoor-FullRefresh.log"
+        private static let prefix = "com.gabriel2069.orbitdock.debug."
+        private static let diagnosticsLog = FileManager.default.temporaryDirectory.appendingPathComponent("OrbitDock-Diagnostics.log").path
+        private static let memoryLog = FileManager.default.temporaryDirectory.appendingPathComponent("OrbitDock-Memory.log").path
+        private static let settingsLog = FileManager.default.temporaryDirectory.appendingPathComponent("OrbitDock-Settings.log").path
+        private static let refreshLog = FileManager.default.temporaryDirectory.appendingPathComponent("OrbitDock-FullRefresh.log").path
 
         private let hooks: Hooks
         private var observers: [NSObjectProtocol] = []

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct AdvancedSettingsView: View {
     @Default(.windowProcessingDebounceInterval) var windowProcessingDebounceInterval
+    @Default(.allowExternalAutomation) var allowExternalAutomation
     @Default(.anchorDockPreviewPosition) var anchorDockPreviewPosition
     @Default(.preventDockHide) var preventDockHide
     @Default(.raisedWindowLevel) var raisedWindowLevel
@@ -44,6 +45,13 @@ struct AdvancedSettingsView: View {
             }
 
             dockLockingSection
+            SettingsSection("Privacidade e automação") {
+                Toggle(isOn: $allowExternalAutomation) {
+                    Text("Permitir automação externa via AppleScript")
+                }
+                .settingsSearchTarget("advanced.externalAutomation")
+                .settingsAnnotation("Autoriza aplicativos e scripts locais a consultar títulos e imagens de janelas e executar ações sobre elas. Ative somente se precisar dessa integração.")
+            }
         }
         .onAppear {
             if livePreviewStreamKeepAlive > 0 {

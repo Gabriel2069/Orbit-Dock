@@ -122,7 +122,11 @@ enum SettingsBackupManager {
     }
 
     static func apply(_ settings: [String: Any], to defaults: UserDefaults = .standard, domainName: String = SettingsBackupManager.domainName) {
-        defaults.setPersistentDomain(settings, forName: domainName)
+        var sanitized = settings
+        // Security-sensitive permissions require explicit consent on this installation.
+        sanitized.removeValue(forKey: "allowExternalAutomation")
+        sanitized.removeValue(forKey: "debugMode")
+        defaults.setPersistentDomain(sanitized, forName: domainName)
     }
 
     // MARK: - Value conversion

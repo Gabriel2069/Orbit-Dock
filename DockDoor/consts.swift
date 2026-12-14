@@ -288,6 +288,7 @@ extension Defaults.Keys {
     static let disableImagePreview = Key<Bool>("disableImagePreview", default: false)
     static let lastKnownScreenRecordingPermission = Key<Bool>("lastKnownScreenRecordingPermission", default: false)
     static let debugMode = Key<Bool>("debugMode", default: false)
+    static let allowExternalAutomation = Key<Bool>("allowExternalAutomation", default: false)
 
     // MARK: - Active App Indicator
 

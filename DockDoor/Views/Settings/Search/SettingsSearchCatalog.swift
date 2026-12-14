@@ -1752,6 +1752,15 @@ enum SettingsSearchCatalog {
 
     private static let advancedItems: [SettingsSearchItem] = [
         SettingsSearchItem(
+            id: "advanced.externalAutomation",
+            title: String(localized: "Permitir automação externa via AppleScript"),
+            description: String(localized: "Autoriza aplicativos e scripts locais a consultar títulos e imagens de janelas e executar ações sobre elas. Ative somente se precisar dessa integração."),
+            keywords: ["privacy", "automation", "applescript", "security", "privacidade", "segurança"],
+            tab: "Advanced",
+            section: String(localized: "Privacidade e automação"),
+            icon: "lock.shield"
+        ),
+        SettingsSearchItem(
             id: "advanced.openDelay",
             title: String(localized: "Preview Window Open Delay"),
             keywords: ["delay", "open", "hover", "timer"],

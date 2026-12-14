@@ -125,13 +125,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         #if DEBUG
-            debugHarness = DebugTestHarness(hooks: .init(
-                simulateWake: { [weak self] in self?.handleSystemWake() },
-                resetKeybind: { [weak self] in self?.keybindHelper?.reset() },
-                switcherSessionActive: { [weak self] in self?.previewCoordinator?.windowSwitcherCoordinator.isKeybindSessionActive ?? false },
-                previewVisible: { [weak self] in self?.previewCoordinator?.isVisible ?? false },
-                previewWindowCount: { [weak self] in self?.previewCoordinator?.windowSwitcherCoordinator.windows.count ?? 0 }
-            ))
+            if ProcessInfo.processInfo.environment["ORBIT_DOCK_ENABLE_TEST_HARNESS"] == "1" {
+                debugHarness = DebugTestHarness(hooks: .init(
+                    simulateWake: { [weak self] in self?.handleSystemWake() },
+                    resetKeybind: { [weak self] in self?.keybindHelper?.reset() },
+                    switcherSessionActive: { [weak self] in self?.previewCoordinator?.windowSwitcherCoordinator.isKeybindSessionActive ?? false },
+                    previewVisible: { [weak self] in self?.previewCoordinator?.isVisible ?? false },
+                    previewWindowCount: { [weak self] in self?.previewCoordinator?.windowSwitcherCoordinator.windows.count ?? 0 }
+                ))
+            }
         #endif
     }
 
