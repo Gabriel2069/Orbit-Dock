@@ -149,6 +149,8 @@ extension SettingsManager: NSWindowDelegate {
 
 struct SettingsView: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AnimationsEnabled private var showAnimations
     @State private var selectedTab = SettingsTab.general
     @StateObject private var searchEngine = SettingsSearchEngine()
     @State private var scrollTarget: String?
@@ -201,7 +203,7 @@ struct SettingsView: View {
                         .resizable()
                         .scaledToFit()
                         .frame(width: 27, height: 27)
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(OrbitDockOptics.accent(scheme))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Orbit Dock").font(.headline)
                         Text("MIDNIGHT").font(.system(size: 9, weight: .semibold, design: .monospaced))
@@ -215,8 +217,24 @@ struct SettingsView: View {
                 searchField
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            HStack(spacing: 6) {
+                Image(systemName: "rectangle.stack")
+                    .foregroundStyle(OrbitDockOptics.accent(scheme))
+                Text("Orbit Midnight")
+                    .font(.caption.weight(.medium))
+                Spacer(minLength: 0)
+                Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                    .font(.caption2.monospacedDigit())
+            }
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background(OrbitDockSurface(radius: 12))
+            .padding(.horizontal, 9)
+        }
         .padding(.vertical, 10)
-        .background(OrbitDockSurface(radius: 22))
+        .background(OrbitDockSurface(radius: 22, elevated: true))
         .padding(8)
         .frame(minWidth: 230, maxWidth: 230)
         .modifier(HideSidebarToggleModifier())
@@ -271,9 +289,12 @@ struct SettingsView: View {
                     }
                     Spacer(minLength: 8)
                     OrbitDockModuleArtwork(symbol: selectedTab.systemImage)
+                        .id(selectedTab)
+                        .transition(.opacity)
+                        .animation(showAnimations && !reduceMotion ? .timingCurve(0.22, 0.72, 0.24, 1, duration: 0.26) : nil, value: selectedTab)
                 }
                 .padding(20)
-                .background(OrbitDockSurface(radius: 25))
+                .background(OrbitDockSurface(radius: 25, elevated: true))
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
                 .padding(.bottom, 4)
@@ -339,18 +360,42 @@ private struct OrbitDockModuleArtwork: View {
     let symbol: String
     var body: some View {
         ZStack {
+            Ellipse()
+                .fill(RadialGradient(colors: [OrbitDockOptics.accent(scheme).opacity(0.24), .clear], center: .center, startRadius: 0, endRadius: 66))
+                .frame(width: 132, height: 80)
             OrbitDockSurface(radius: 15)
                 .frame(width: 86, height: 53)
                 .rotationEffect(.degrees(-9))
                 .offset(x: -14, y: 8)
             RoundedRectangle(cornerRadius: 16)
-                .fill(LinearGradient(colors: [OrbitDockOptics.accent(scheme), OrbitDockOptics.panel(scheme), OrbitDockOptics.accent(scheme).opacity(0.65)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .fill(LinearGradient(stops: [
+                    .init(color: Color(red: 0.92, green: 0.96, blue: 1), location: 0),
+                    .init(color: Color(red: 0.48, green: 0.60, blue: 0.76), location: 0.27),
+                    .init(color: Color(red: 0.18, green: 0.25, blue: 0.38), location: 0.55),
+                    .init(color: Color(red: 0.60, green: 0.73, blue: 0.88), location: 0.82),
+                    .init(color: Color(red: 0.27, green: 0.35, blue: 0.49), location: 1)
+                ], startPoint: .topLeading, endPoint: .bottomTrailing))
                 .frame(width: 90, height: 59)
             OrbitDockSurface(radius: 13, selected: true)
                 .frame(width: 84, height: 53)
-            Image(systemName: symbol)
-                .font(.system(size: 28, weight: .medium))
-                .foregroundStyle(OrbitDockOptics.accent(scheme))
+            VStack(spacing: 0) {
+                HStack(spacing: 3) {
+                    Circle().fill(OrbitDockOptics.accent(scheme).opacity(0.75))
+                    Circle().fill(OrbitDockOptics.accent(scheme).opacity(0.45))
+                    Circle().fill(OrbitDockOptics.accent(scheme).opacity(0.25))
+                    Spacer(minLength: 0)
+                }
+                .frame(height: 4)
+                .padding(.horizontal, 7)
+                .padding(.top, 5)
+                Spacer(minLength: 0)
+                Image(systemName: symbol)
+                    .font(.system(size: 23, weight: .medium))
+                    .foregroundStyle(OrbitDockOptics.accent(scheme))
+                    .shadow(color: .black.opacity(scheme == .dark ? 0.3 : 0), radius: 1, x: 0, y: 1)
+                Spacer(minLength: 0)
+            }
+            .frame(width: 84, height: 53)
         }
         .frame(width: 115, height: 76)
         .accessibilityHidden(true)

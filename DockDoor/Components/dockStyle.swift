@@ -178,6 +178,7 @@ struct OrbitDockSurface: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     let radius: CGFloat
     var selected = false
+    var elevated = false
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         ZStack {
@@ -185,9 +186,15 @@ struct OrbitDockSurface: View {
             if !reduceTransparency {
                 shape.fill(LinearGradient(colors: [OrbitDockOptics.accent(scheme).opacity(selected ? 0.21 : 0.10), OrbitDockOptics.canvas(scheme).opacity(0.13)], startPoint: .topLeading, endPoint: .bottomTrailing))
                 shape.fill(RadialGradient(colors: [.white.opacity(scheme == .dark ? 0.095 : 0.32), .clear], center: .topLeading, startRadius: 0, endRadius: 220))
+                if elevated {
+                    shape.inset(by: 1).strokeBorder(
+                        LinearGradient(colors: [.white.opacity(scheme == .dark ? 0.12 : 0.65), .clear, .black.opacity(0.07)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                        lineWidth: 1)
+                }
             }
             shape.strokeBorder(OrbitDockOptics.rim(scheme, selected: selected), lineWidth: 1)
         }
+        .shadow(color: .black.opacity(elevated && scheme == .dark && !reduceTransparency ? 0.20 : 0), radius: elevated ? 9 : 0, x: 0, y: 4)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -213,6 +220,7 @@ struct OrbitDockSettingsButtonStyle: ButtonStyle {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var enabled
+    @AnimationsEnabled private var showAnimations
     @State private var hovered = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -221,13 +229,18 @@ struct OrbitDockSettingsButtonStyle: ButtonStyle {
             .background(OrbitDockSurface(radius: 9))
             .overlay {
                 RoundedRectangle(cornerRadius: 9)
+                    .fill(LinearGradient(colors: [.white.opacity(hovered && enabled ? 0.09 : 0), OrbitDockOptics.accent(scheme).opacity(hovered && enabled ? 0.035 : 0)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .allowsHitTesting(false)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 9)
                     .strokeBorder(OrbitDockOptics.accent(scheme).opacity(hovered && enabled ? 0.55 : 0), lineWidth: 1)
                     .allowsHitTesting(false)
             }
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion && showAnimations ? 0.985 : 1)
             .opacity(configuration.isPressed ? 0.86 : (enabled ? 1 : 0.5))
             .onHover { hovered = $0 }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hovered)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: configuration.isPressed)
+            .animation(reduceMotion || !showAnimations ? nil : .easeOut(duration: 0.16), value: hovered)
+            .animation(reduceMotion || !showAnimations ? nil : .easeOut(duration: 0.10), value: configuration.isPressed)
     }
 }

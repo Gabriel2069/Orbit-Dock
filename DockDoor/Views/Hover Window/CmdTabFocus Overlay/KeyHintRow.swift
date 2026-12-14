@@ -47,16 +47,16 @@ struct KeyCap: View {
 
     var body: some View {
         Text(label)
-            .font(.headline)
+            .font(.system(.subheadline, design: .monospaced).weight(.semibold))
             .padding(.vertical, 4)
             .padding(.horizontal, 8)
             .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(titleColor.opacity(0.12))
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(LinearGradient(colors: [titleColor.opacity(0.17), titleColor.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .strokeBorder(titleColor.opacity(0.35), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(LinearGradient(colors: [titleColor.opacity(0.46), titleColor.opacity(0.16)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
             )
             .foregroundStyle(titleColor)
     }

@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct SettingsSliderRow<T: BinaryFloatingPoint>: View where T.Stride: BinaryFloatingPoint {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AnimationsEnabled private var showAnimations
     let title: LocalizedStringKey
     @Binding var value: T
     let range: ClosedRange<T>
@@ -49,14 +52,17 @@ struct SettingsSliderRow<T: BinaryFloatingPoint>: View where T.Stride: BinaryFlo
                 .frame(width: 180)
 
                 Text(displayValue)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(OrbitDockOptics.accent(scheme))
                     .lineLimit(1)
-                    .frame(width: 72, alignment: .trailing)
+                    .minimumScaleFactor(0.8)
+                    .frame(width: 72, alignment: .center)
+                    .padding(.vertical, 5)
+                    .background(OrbitDockSurface(radius: 8))
 
                 SettingsResetButton(isModified: isModified) {
                     guard let defaultValue else { return }
-                    withAnimation(.easeInOut(duration: 0.15)) {
+                    withAnimation(reduceMotion || !showAnimations ? nil : .easeOut(duration: 0.16)) {
                         value = defaultValue
                     }
                 }

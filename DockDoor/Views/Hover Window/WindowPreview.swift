@@ -852,7 +852,7 @@ struct WindowPreview: View, Equatable {
                 if !appearance.hidePreviewCardBackground {
                     BlurView(cornerRadius: cornerRadius, appearance: backgroundAppearance)
                         .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
-                        .borderedBackground(.primary.opacity(0.1), lineWidth: 1.75, cornerRadius: cornerRadius)
+                        .borderedBackground(OrbitDockOptics.rim(scheme), lineWidth: 1.75, cornerRadius: cornerRadius)
                         .padding(-CardRadius.innerPadding)
                         .overlay {
                             if finalIsSelected {

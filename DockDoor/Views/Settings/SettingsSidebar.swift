@@ -82,6 +82,7 @@ private struct SettingsSidebarTabRow: View {
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AnimationsEnabled private var showAnimations
     @State private var hovered = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
@@ -92,7 +93,7 @@ private struct SettingsSidebarTabRow: View {
         Button(action: select) {
             Label {
                 Text(verbatim: tab.localizedTitle)
-                    .font(.callout)
+                    .font(.callout.weight(isSelected ? .semibold : .regular))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
             } icon: {
@@ -125,7 +126,8 @@ private struct SettingsSidebarTabRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hovered)
+        .animation(reduceMotion || !showAnimations ? nil : .easeOut(duration: 0.16), value: hovered)
+        .animation(reduceMotion || !showAnimations ? nil : .easeOut(duration: 0.16), value: isSelected)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

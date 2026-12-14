@@ -3,6 +3,8 @@ import Defaults
 import SwiftUI
 
 struct SharedHoverAppTitle: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let appName: String
     let appIcon: NSImage?
     let hoveringAppIcon: Bool
@@ -11,7 +13,6 @@ struct SharedHoverAppTitle: View {
     @Default(.showAppIconOnly) var showAppIconOnly
     @Default(.appNameStyle) var appNameStyle
     @AnimationsEnabled var showAnimations
-    @Default(.gradientColorPalette) private var defaultGradientColorPalette
 
     var body: some View {
         if showAppTitleData {
@@ -31,7 +32,7 @@ struct SharedHoverAppTitle: View {
                     }
                     .globalPadding(.top, 12)
                     .globalPadding(.leading, 20)
-                    .animation(showAnimations ? .smooth(duration: 0.15) : nil, value: hoveringAppIcon)
+                    .animation(showAnimations && !reduceMotion ? .easeOut(duration: 0.16) : nil, value: hoveringAppIcon)
 
                 case .shadowed:
                     HStack(spacing: 2) {
@@ -46,7 +47,7 @@ struct SharedHoverAppTitle: View {
                             .animation(nil, value: hoveringAppIcon)
                     }
                     .padding(EdgeInsets(top: -11.5, leading: 15, bottom: -1.5, trailing: 1.5))
-                    .animation(showAnimations ? .smooth(duration: 0.15) : nil, value: hoveringAppIcon)
+                    .animation(showAnimations && !reduceMotion ? .easeOut(duration: 0.16) : nil, value: hoveringAppIcon)
 
                 case .popover:
                     HStack {
@@ -68,7 +69,7 @@ struct SharedHoverAppTitle: View {
                         Spacer()
                     }
                     .offset(y: -30)
-                    .animation(showAnimations ? .smooth(duration: 0.15) : nil, value: hoveringAppIcon)
+                    .animation(showAnimations && !reduceMotion ? .easeOut(duration: 0.16) : nil, value: hoveringAppIcon)
                 }
             }
             .contentShape(Rectangle())
@@ -79,47 +80,22 @@ struct SharedHoverAppTitle: View {
     private func hoverTitleLabelView() -> some View {
         if !showAppIconOnly {
             let trimmedAppName = appName.trimmingCharacters(in: .whitespaces)
-            let baseText = Text(trimmedAppName).font(.subheadline).fontWeight(.medium)
-            let labelSize = measureString(trimmedAppName, fontSize: 14)
-            let rainbowGradientColors: [Color] = [.red, .orange, .yellow, .green, .blue, .purple, .pink]
-            let rainbowGradientHighlights: [Color] = [.white.opacity(0.45), .yellow.opacity(0.35), .pink.opacity(0.4)]
-
-            Group {
-                switch appNameStyle {
-                case .shadowed:
-                    if trimmedAppName == "DockDoor" {
-                        FluidGradient(blobs: rainbowGradientColors, highlights: rainbowGradientHighlights, speed: 0.65, blur: 0.5)
-                            .frame(width: labelSize.width, height: labelSize.height)
-                            .mask(baseText)
-                            .fontWeight(.medium)
-                            .padding(.leading, 4)
-                            .shadow(stacked: 2, radius: 6)
-                            .background(
-                                ZStack {
-                                    MaterialBlurView(material: .hudWindow).mask(Ellipse().fill(LinearGradient(gradient: Gradient(colors: [Color.white.opacity(1.0), Color.white.opacity(0.35)]), startPoint: .top, endPoint: .bottom))).blur(radius: 5)
-                                }.frame(width: labelSize.width + 30)
-                            )
-                            .animation(showAnimations ? .easeInOut(duration: 0.2) : nil, value: trimmedAppName)
-                    } else {
-                        baseText.foregroundStyle(Color.primary).shadow(stacked: 2, radius: 6)
-                            .background(
-                                ZStack {
-                                    MaterialBlurView(material: .hudWindow).mask(Ellipse().fill(LinearGradient(gradient: Gradient(colors: [Color.white.opacity(1.0), Color.white.opacity(0.35)]), startPoint: .top, endPoint: .bottom))).blur(radius: 5)
-                                }.frame(width: labelSize.width + 30)
-                            )
-                            .animation(showAnimations ? .easeInOut(duration: 0.2) : nil, value: trimmedAppName)
+            let baseText = Text(verbatim: trimmedAppName)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.primary)
+            switch appNameStyle {
+            case .shadowed:
+                baseText
+                    .background {
+                        Capsule()
+                            .fill(OrbitDockOptics.panel(scheme).opacity(0.88))
+                            .overlay(Capsule().strokeBorder(OrbitDockOptics.rim(scheme), lineWidth: 1))
+                            .padding(.horizontal, -8)
+                            .padding(.vertical, -3)
+                            .allowsHitTesting(false)
                     }
-                case .default, .popover:
-                    if trimmedAppName == "DockDoor" {
-                        FluidGradient(blobs: rainbowGradientColors, highlights: rainbowGradientHighlights, speed: 0.65, blur: 0.5)
-                            .frame(width: labelSize.width, height: labelSize.height)
-                            .mask(baseText)
-                            .animation(showAnimations ? .easeInOut(duration: 0.2) : nil, value: trimmedAppName)
-                    } else {
-                        baseText.foregroundStyle(Color.primary)
-                            .animation(showAnimations ? .easeInOut(duration: 0.2) : nil, value: trimmedAppName)
-                    }
-                }
+            case .default, .popover:
+                baseText
             }
         }
     }
