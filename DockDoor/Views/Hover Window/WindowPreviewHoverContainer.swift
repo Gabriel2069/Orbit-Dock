@@ -539,9 +539,7 @@ struct WindowPreviewHoverContainer: View {
     func update(_ shouldDisplay: Bool) -> some View {
         if shouldDisplay {
             Button {
-                if let appDelegate = NSApp.delegate as? AppDelegate {
-                    appDelegate.updater.checkForUpdates()
-                }
+                Task { @MainActor in OrbitUpdater.shared.check(manual: true) }
             } label: {
                 Label("Update available", systemImage: "arrow.down.circle.fill")
                     .font(.caption2.weight(.medium))

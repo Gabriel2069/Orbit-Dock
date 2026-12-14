@@ -23,6 +23,10 @@ jobs:
           python3 -m json.tool DockDoor/OrbitLocalization/Localizable.xcstrings >/dev/null
           python3 -m json.tool DockDoor/AppIcon.icon/icon.json >/dev/null
           ! grep -q 'SUFeedURL' DockDoor/Info.plist
+          if git grep -nE '^[[:space:]]*import[[:space:]]+Sparkle|SPUUpdater|SPUStandardUpdaterController|SUAppcastItem|appDelegate\.updater\.' -- '*.swift'; then
+            echo "Legacy updater references remain" >&2
+            exit 1
+          fi
       - name: Compile and verify installer
         run: bash scripts/orbit-package.sh
       - uses: actions/upload-artifact@v4

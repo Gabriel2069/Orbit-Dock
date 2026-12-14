@@ -8,6 +8,11 @@ final class UpdaterState: NSObject, ObservableObject {
     @Published var lastUpdateCheckDate: Date?
     @Published var updateStatus: UpdateStatus = .noUpdates
 
+    var anUpdateIsAvailable: Bool {
+        if case .available = updateStatus { return true }
+        return false
+    }
+
     enum UpdateStatus {
         case noUpdates
         case checking
@@ -21,6 +26,9 @@ final class OrbitUpdater {
     static let shared = OrbitUpdater()
     private let endpoint = URL(string: "https://api.github.com/repos/Gabriel2069/Orbit-Dock/releases/latest")!
     private let preference = "orbitAutomaticUpdateChecks"
+    private var state: UpdaterState? {
+        (NSApp.delegate as? AppDelegate)?.updaterState
+    }
     private var busy = false
     private var timer: Timer?
 
@@ -70,6 +78,7 @@ final class OrbitUpdater {
             guard Date().timeIntervalSince1970 - previous >= 86400 else { return }
         }
         busy = true
+        state?.updateStatus = .checking
         Task {
             defer { busy = false }
             do {
@@ -78,12 +87,14 @@ final class OrbitUpdater {
                 let (data, response) = try await URLSession.shared.data(for: request)
                 guard let http = response as? HTTPURLResponse else { throw Failure.invalidRelease }
                 if http.statusCode == 404 {
+                    state?.updateStatus = .noUpdates
                     if manual { inform("Nenhuma atualização publicada", "Ainda não há versão disponível no canal estável.") }
                     return
                 }
                 guard http.statusCode == 200 else { throw Failure.invalidRelease }
                 let release = try JSONDecoder().decode(Release.self, from: data)
                 UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "orbitLastUpdateCheck")
+                state?.lastUpdateCheckDate = Date()
                 let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
                 let next = String(release.tag_name.dropFirst())
                 guard !release.draft, !release.prerelease, release.tag_name.hasPrefix("v"),
@@ -91,6 +102,7 @@ final class OrbitUpdater {
                     throw Failure.invalidRelease
                 }
                 guard next.compare(current, options: .numeric) == .orderedDescending else {
+                    state?.updateStatus = .noUpdates
                     if manual { inform("Orbit Dock está atualizado", "Versão \(current).") }
                     return
                 }
@@ -100,6 +112,7 @@ final class OrbitUpdater {
                       let digest = asset.digest, digest.range(of: #"^sha256:[0-9a-fA-F]{64}$"#, options: .regularExpression) != nil,
                       asset.size > 0, asset.size <= 150_000_000 else { throw Failure.invalidRelease }
 
+                state?.updateStatus = .available(version: next, publishedDate: nil, releaseNotes: nil)
                 let alert = NSAlert()
                 alert.messageText = "Orbit Dock \(next) disponível"
                 alert.informativeText = "Atualize sem reinstalar pelo DMG. Seus ajustes serão preservados. O macOS pode solicitar novamente a permissão de Acessibilidade."
@@ -113,6 +126,7 @@ final class OrbitUpdater {
                     inform("Não foi possível instalar", error.localizedDescription)
                 }
             } catch {
+                state?.updateStatus = .error(error.localizedDescription)
                 if manual { inform("Não foi possível atualizar", error.localizedDescription) }
                 else { NSLog("Orbit Dock: update check failed: %@", error.localizedDescription) }
             }
