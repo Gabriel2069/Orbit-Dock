@@ -1,12 +1,13 @@
 import AppKit
 import Combine
 import Foundation
-import MediaRemoteAdapter
+import Darwin
+import CryptoKit
 
 final class MediaRemoteService: ObservableObject {
     static let shared = MediaRemoteService()
 
-    private let controller = MediaController()
+    private let controller = OrbitMediaController()
 
     @Published private(set) var activeBundleIdentifier: String?
     @Published private(set) var activeAppName: String?
@@ -25,7 +26,7 @@ final class MediaRemoteService: ObservableObject {
     private var lastSeekTime: Date?
     private let seekDebounceInterval: TimeInterval = 1.5
 
-    private var currentTrackInfo: TrackInfo?
+    private var currentTrackInfo: OrbitTrackInfo?
 
     /// After a seek or pause, we interpolate locally instead of trusting the feed's reported
     /// position, which is briefly unreliable around transitions. A moving base (rate > 0) is honored
@@ -170,7 +171,7 @@ final class MediaRemoteService: ObservableObject {
 
     // MARK: - Private
 
-    private func handleTrackInfo(_ trackInfo: TrackInfo?) {
+    private func handleTrackInfo(_ trackInfo: OrbitTrackInfo?) {
         guard isActive else { return }
         guard let trackInfo else {
             clearState()
@@ -294,4 +295,236 @@ final class MediaRemoteService: ObservableObject {
         elapsedTime = 0
         duration = 0
     }
+}
+
+/* The privileged UI process never links or dlopens the media bridge.
+   The existing system Perl helper communicates only through stdin/stdout. */
+private struct OrbitTrackInfo: Decodable {
+    let payload: Payload
+    struct Payload: Decodable {
+        let title: String?
+        let artist: String?
+        let album: String?
+        let isPlaying: Bool?
+        let durationMicros: Double?
+        let elapsedTimeMicros: Double?
+        let timestampEpochMicros: Double?
+        let applicationName: String?
+        let bundleIdentifier: String?
+        let artworkDataBase64: String?
+        let playbackRate: Double?
+
+        var artwork: NSImage? {
+            guard let encoded = artworkDataBase64, encoded.count <= 6_000_000,
+                  let data = Data(base64Encoded: encoded) else { return nil }
+            return NSImage(data: data)
+        }
+        var currentElapsedTime: TimeInterval? {
+            guard let elapsed = elapsedTimeMicros, elapsed.isFinite else { return nil }
+            let position = elapsed / 1_000_000
+            guard isPlaying == true, let timestamp = timestampEpochMicros, timestamp.isFinite,
+                  let rate = playbackRate, rate.isFinite else { return position }
+            return max(0, position + (Date().timeIntervalSince1970 - timestamp / 1_000_000) * rate)
+        }
+    }
+}
+
+private final class OrbitMediaController {
+    var onTrackInfoReceived: ((OrbitTrackInfo?) -> Void)?
+    private var listener: Process?
+    private var input: Pipe?
+    private var output: Pipe?
+    private var generation = UUID()
+    private var buffer = Data()
+    private static let maxLine = 8 * 1024 * 1024
+    private var wanted = false
+    private var retryCount = 0
+
+    private static func makeProcess(_ arguments: [String]) -> Process? {
+        let root = Bundle.main.bundleURL.resolvingSymlinksInPath()
+        let script = root.appendingPathComponent("Contents/Resources/orbit-media.pl")
+        let library = root.appendingPathComponent("Contents/Helpers/OrbitMediaBridge.dylib")
+        let fm = FileManager.default
+        guard fm.isReadableFile(atPath: script.path), fm.isReadableFile(atPath: library.path),
+              script.resolvingSymlinksInPath().path == script.path,
+              library.resolvingSymlinksInPath().path == library.path,
+              verify(script, key: "OrbitMediaScriptSHA256"),
+              verify(library, key: "OrbitMediaBridgeSHA256") else { return nil }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+        process.arguments = [script.path, library.path] + arguments
+        // No inherited PERL5OPT, PERL5LIB, DYLD_* or shell evaluation.
+        process.environment = ["PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8"]
+        process.standardError = FileHandle.nullDevice
+        return process
+    }
+
+    private static func verify(_ url: URL, key: String) -> Bool {
+        guard let expected = Bundle.main.object(forInfoDictionaryKey: key) as? String,
+              expected.count == 64,
+              let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              size > 0, size <= 16 * 1024 * 1024,
+              let data = try? Data(contentsOf: url) else { return false }
+        let actual = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        return actual == expected
+    }
+
+    static func smokeTest() -> Bool {
+        guard makeProcess(["get"]) != nil else { return false }
+        let fixture = Data(#"{"payload":{"title":"Orbit test","isPlaying":false,"elapsedTimeMicros":1250000,"durationMicros":10000000}}"#.utf8)
+        guard let decoded = try? JSONDecoder().decode(OrbitTrackInfo.self, from: fixture) else { return false }
+        return decoded.payload.title == "Orbit test" && decoded.payload.currentElapsedTime == 1.25
+    }
+
+    func startListening() {
+        wanted = true
+        retryCount = 0
+        launchListener()
+    }
+
+    private func launchListener() {
+        guard wanted, listener == nil, let process = Self.makeProcess(["loop"]) else { return }
+        let token = UUID()
+        generation = token
+        let stdin = Pipe(), stdout = Pipe()
+        // Prevent a closed helper pipe from delivering SIGPIPE to the UI process.
+        let fd = stdin.fileHandleForWriting.fileDescriptor
+        let flags = fcntl(fd, F_GETFL)
+        guard flags >= 0, fcntl(fd, F_SETNOSIGPIPE, 1) == 0,
+              fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0 else { return }
+        process.standardInput = stdin
+        process.standardOutput = stdout
+        input = stdin
+        output = stdout
+        listener = process
+        stdout.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let chunk = handle.availableData
+            if chunk.isEmpty { handle.readabilityHandler = nil }
+            DispatchQueue.main.async {
+                guard let self, self.generation == token else { return }
+                if chunk.isEmpty { return }
+                self.consume(chunk)
+            }
+        }
+        process.terminationHandler = { [weak self] _ in
+            DispatchQueue.main.async {
+                guard let self, self.generation == token else { return }
+                self.clearListener()
+                self.onTrackInfoReceived?(nil)
+                guard self.wanted, self.retryCount < 3 else { return }
+                self.retryCount += 1
+                let retryToken = self.generation
+                DispatchQueue.main.asyncAfter(deadline: .now() + Double(self.retryCount) * 2) {
+                    guard self.generation == retryToken else { return }
+                    self.launchListener()
+                }
+            }
+        }
+        do { try process.run() } catch { clearListener() }
+    }
+
+    private func consume(_ chunk: Data) {
+        buffer.append(chunk)
+        while let newline = buffer.firstIndex(of: 10) {
+            let line = Data(buffer[..<newline])
+            buffer.removeSubrange(...newline)
+            guard line.count <= Self.maxLine else { stopListening(); return }
+            if line.isEmpty { continue }
+            if line == Data("NIL".utf8) { onTrackInfoReceived?(nil); continue }
+            if let info = try? JSONDecoder().decode(OrbitTrackInfo.self, from: line) {
+                retryCount = 0
+                onTrackInfoReceived?(info)
+            }
+        }
+        if buffer.count > Self.maxLine { stopListening() }
+    }
+
+    private func clearListener() {
+        generation = UUID()
+        output?.fileHandleForReading.readabilityHandler = nil
+        try? input?.fileHandleForWriting.close()
+        if let listener, listener.isRunning { listener.terminate() }
+        listener = nil
+        input = nil
+        output = nil
+        buffer.removeAll()
+    }
+
+    func stopListening() {
+        wanted = false
+        clearListener()
+    }
+
+    func getTrackInfo(_ receive: @escaping (OrbitTrackInfo?) -> Void) {
+        let token = generation
+        guard wanted, let process = Self.makeProcess(["get"]) else { receive(nil); return }
+        let stdout = Pipe()
+        process.standardOutput = stdout
+        process.standardInput = FileHandle.nullDevice
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            var result: OrbitTrackInfo?
+            do {
+                try process.run()
+                DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 5) {
+                    if process.isRunning { process.terminate() }
+                }
+                var data = Data()
+                while let chunk = try stdout.fileHandleForReading.read(upToCount: 65536), !chunk.isEmpty {
+                    data.append(chunk)
+                    if data.count > Self.maxLine {
+                        if process.isRunning { process.terminate() }
+                        break
+                    }
+                }
+                process.waitUntilExit()
+                if process.terminationStatus == 0, data.count <= Self.maxLine {
+                    for line in data.split(separator: 10) {
+                        if let parsed = try? JSONDecoder().decode(OrbitTrackInfo.self, from: Data(line)) {
+                            result = parsed
+                            break
+                        }
+                    }
+                }
+            } catch { }
+            let info = result
+            DispatchQueue.main.async {
+                guard let self, self.wanted, self.generation == token else { return }
+                receive(info)
+            }
+        }
+    }
+
+    private func send(_ command: String) {
+        guard wanted else { return }
+        if let listener, listener.isRunning, let input {
+            do {
+                try input.fileHandleForWriting.write(contentsOf: Data((command + "\n").utf8))
+                return
+            } catch { }
+        }
+        guard let process = Self.makeProcess(command.split(separator: " ").map(String.init)) else { return }
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        do {
+            try process.run()
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 5) {
+                if process.isRunning { process.terminate() }
+            }
+        } catch { }
+    }
+
+    func togglePlayPause() { send("toggle_play_pause") }
+    func play() { send("play") }
+    func pause() { send("pause") }
+    func nextTrack() { send("next_track") }
+    func previousTrack() { send("previous_track") }
+    func setTime(seconds: Double) {
+        guard seconds.isFinite, seconds >= 0 else { return }
+        send("set_time \(seconds)")
+    }
+}
+
+// Used by the signed-package smoke test; never starts playback or requests permissions.
+enum OrbitMediaBridgeDiagnostics {
+    static func smokeTest() -> Bool { OrbitMediaController.smokeTest() }
 }

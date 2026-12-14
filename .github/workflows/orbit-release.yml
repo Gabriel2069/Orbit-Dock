@@ -23,6 +23,10 @@ jobs:
           python3 -m json.tool DockDoor/OrbitLocalization/Localizable.xcstrings >/dev/null
           python3 -m json.tool DockDoor/AppIcon.icon/icon.json >/dev/null
           ! grep -q 'SUFeedURL' DockDoor/Info.plist
+          if git grep -nE '^[[:space:]]*import[[:space:]]+MediaRemoteAdapter' -- '*.swift' || grep -q 'MediaRemoteAdapter' DockDoor.xcodeproj/project.pbxproj; then
+            echo "Media bridge must not link into UI" >&2
+            exit 1
+          fi
           if git grep -nE '^[[:space:]]*import[[:space:]]+Sparkle|SPUUpdater|SPUStandardUpdaterController|SUAppcastItem|appDelegate\.updater\.' -- '*.swift'; then
             echo "Legacy updater references remain" >&2
             exit 1
@@ -54,7 +58,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          VERSION=1.1.2
+          VERSION=1.1.3
           (cd dist && sha256sum -c SHA256SUMS.txt)
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "Version already published; increment version for new builds."
@@ -62,4 +66,4 @@ jobs:
           fi
           gh release create "v$VERSION" "dist/OrbitDock-$VERSION.dmg" "dist/OrbitDock-$VERSION.zip" dist/SHA256SUMS.txt \
             --target "$GITHUB_SHA" --title "Orbit Dock $VERSION" --latest \
-            --notes "Apple Silicon · PT-BR · Orbit Midnight. Assinatura ad hoc, sem notarização. Atualizações consultadas no GitHub, com instalação confirmada. Correção de assinatura e carregamento das bibliotecas: preserva MediaRemoteAdapter e usa exceção de validação de bibliotecas somente no aplicativo ad hoc, com hardened runtime e verificação dos pacotes finais. Inclui melhorias funcionais 1.1. Sem certificação integral ou validação física."
+            --notes "Apple Silicon · PT-BR · Orbit Midnight. Assinatura ad hoc, sem notarização. Atualizações consultadas no GitHub, com instalação confirmada. Segurança: validação de bibliotecas restaurada no processo principal; ponte de mídia separada, com verificação de integridade, hardened runtime e testes dos pacotes finais. Inclui melhorias funcionais 1.1. Sem certificação integral ou validação física."
