@@ -6,7 +6,7 @@ struct SettingsSearchResultsView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
+            LazyVStack(alignment: .leading, spacing: 14) {
                 if engine.results.isEmpty {
                     Text("No results")
                         .foregroundStyle(.secondary)
@@ -14,22 +14,19 @@ struct SettingsSearchResultsView: View {
                         .padding(.vertical, 40)
                 } else {
                     ForEach(engine.resultsByTab, id: \.tab) { group in
-                        Section {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(group.displayName)
+                                .font(.headline)
+                                .padding(.horizontal, 12)
+                                .padding(.top, 12)
                             ForEach(group.items) { result in
                                 SettingsSearchResultRow(item: result.item) {
                                     onSelect(result.item)
                                 }
                             }
-                        } header: {
-                            Text(group.displayName)
-                                .font(.caption)
-                                .fontWeight(.semibold)
-                                .textCase(.uppercase)
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 12)
-                                .padding(.top, 12)
-                                .padding(.bottom, 4)
                         }
+                        .padding(.bottom, 10)
+                        .background(OrbitDockSurface(radius: 19))
                     }
                 }
             }
@@ -42,15 +39,10 @@ private struct SettingsSearchResultRow: View {
     let item: SettingsSearchItem
     let action: () -> Void
 
-    @State private var isHovered = false
-
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: item.icon)
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 20)
+                OrbitDockModuleIcon(symbol: item.icon, size: 30)
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.title)
@@ -70,11 +62,9 @@ private struct SettingsSearchResultRow: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .contentShape(Rectangle())
-            .background(isHovered ? Color.accentColor.opacity(0.1) : Color.clear)
-            .cornerRadius(4)
+            .background(OrbitDockSurface(radius: 10))
         }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
+        .buttonStyle(OrbitDockCardStyle(radius: 10))
         .padding(.horizontal, 4)
     }
 }

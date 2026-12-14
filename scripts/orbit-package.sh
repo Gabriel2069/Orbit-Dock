@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION=1.2.5
+VERSION=1.2.6
 mkdir -p build
 # Test the portable dependency gate before spending time on the macOS build.
 printf 'DockDoor:\n\t/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit (compatibility version 1.0.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0)\n\t@rpath/libswift_Concurrency.dylib (compatibility version 1.0.0)\n' | awk -f scripts/verify-ui-dependencies.awk

@@ -10,7 +10,7 @@ struct KeybindsSettingsView: View {
             if enableWindowSwitcher {
                 WindowSwitcherKeybindSection()
             } else {
-                Section {
+                OrbitDockSettingsNotice {
                     SettingsNote(icon: "info.circle", text: "Turn on the Window Switcher to change its shortcuts.")
                 }
             }

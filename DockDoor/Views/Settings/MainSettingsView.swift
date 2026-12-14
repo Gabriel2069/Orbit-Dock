@@ -22,7 +22,7 @@ struct MainSettingsView: View {
     // MARK: - Support & Contributions
 
     private var supportAndContributionsSection: some View {
-        SettingsSection("Support & Contributions") {
+        SettingsSection("Support & Contributions", symbol: "heart") {
             SupportLinksSection()
         }
     }
@@ -30,7 +30,7 @@ struct MainSettingsView: View {
     // MARK: - Application Basics
 
     private var applicationBasicsSection: some View {
-        SettingsSection("Application Basics") {
+        SettingsSection("Application Basics", symbol: "gearshape") {
             LaunchAtLogin.Toggle("Iniciar Orbit Dock ao entrar")
                 .settingsSearchTarget("general.launchAtLogin")
 
@@ -68,7 +68,7 @@ struct MainSettingsView: View {
     // MARK: - Active App Indicator
 
     private var activeAppIndicatorSection: some View {
-        SettingsSection("Active App Indicator") {
+        SettingsSection("Active App Indicator", symbol: "smallcircle.filled.circle") {
             ActiveAppIndicatorSettingsView()
         }
     }
@@ -76,7 +76,7 @@ struct MainSettingsView: View {
     // MARK: - Backup & Restore
 
     private var backupAndRestoreSection: some View {
-        SettingsSection("Backup & Restore") {
+        SettingsSection("Backup & Restore", symbol: "arrow.up.arrow.down") {
             LabeledContent("Settings file") {
                 HStack(spacing: 8) {
                     Button("Export Settings…") { SettingsBackupManager.exportSettings() }
@@ -92,7 +92,7 @@ struct MainSettingsView: View {
     }
 
     private var resetAndQuitSection: some View {
-        SettingsSection("Reset and quit") {
+        SettingsSection("Reset and quit", symbol: "power") {
             LabeledContent("Reset All Settings to Defaults") {
                 Button("Reset", role: .destructive) { showResetConfirmation() }
                     .buttonStyle(.settings)

@@ -12,7 +12,7 @@ struct SettingsListSection: View {
     let onRemoveAll: () -> Void
 
     var body: some View {
-        Section {
+        SettingsSection(title, footer: footer, symbol: itemIcon) {
             if items.isEmpty {
                 Text(emptyText)
                     .foregroundStyle(.secondary)
@@ -49,12 +49,6 @@ struct SettingsListSection: View {
                     }
                 }
             }
-        } header: {
-            Text(title)
-        } footer: {
-            Text(footer)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
         }
     }
 }

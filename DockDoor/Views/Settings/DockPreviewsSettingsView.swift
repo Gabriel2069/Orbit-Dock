@@ -50,7 +50,7 @@ struct DockPreviewsSettingsView: View {
 
     var body: some View {
         SettingsFormView {
-            SettingsSection("Dock Previews") {
+            SettingsSection("Dock Previews", symbol: "dock.rectangle") {
                 Toggle(isOn: $enableDockPreviews) { Text("Enable Dock Previews") }
                     .settingsSearchTarget("dockPreviews.enable")
                     .settingsAnnotation("Show window previews for Dock icons.")
@@ -58,15 +58,15 @@ struct DockPreviewsSettingsView: View {
             }
 
             if enableDockPreviews {
-                SettingsSection("Appearance") {
+                SettingsSection("Appearance", symbol: "paintbrush") {
                     appearanceRows
                 }
 
-                SettingsSection("Window Display") {
+                SettingsSection("Window Display", symbol: "rectangle.stack") {
                     windowDisplayRows
                 }
 
-                SettingsSection("Dock Interaction") {
+                SettingsSection("Dock Interaction", symbol: "cursorarrow.click") {
                     dockInteractionRows
                 }
             }

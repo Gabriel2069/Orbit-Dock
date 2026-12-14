@@ -29,31 +29,43 @@ enum SettingsSidebarRow: Identifiable, Equatable {
 struct SettingsSidebar: View {
     @Binding var selectedTab: SettingsTab
     let isSearching: Bool
+    let showsOverview: Bool
+    let selectOverview: () -> Void
     let select: (SettingsTab) -> Void
+    @Namespace private var navigationSelection
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("PRINCIPAL")
+                        .font(.system(size: 10, weight: .semibold)).tracking(1.2)
+                        .foregroundStyle(.secondary).padding(.leading, 9).padding(.bottom, 4)
+                    SettingsSidebarTabRow(title: "Visão geral", symbol: "square.grid.2x2",
+                                          isSelected: !isSearching && showsOverview,
+                                          navigationSelection: navigationSelection, select: selectOverview)
                     ForEach(SettingsSidebarRow.all) { row in
                         switch row {
                         case let .heading(section):
                             Text(verbatim: section.localizedTitle)
                                 .font(.system(size: 10, weight: .semibold))
-                                .tracking(0.8)
+                                .tracking(1.2)
+                                .textCase(.uppercase)
                                 .foregroundStyle(.secondary)
                                 .padding(.top, 12)
                                 .padding(.bottom, 4)
                                 .padding(.leading, 8)
                         case let .tab(tab):
-                            SettingsSidebarTabRow(tab: tab, isSelected: !isSearching && tab == selectedTab) {
+                            SettingsSidebarTabRow(title: tab.localizedTitle, symbol: tab.systemImage,
+                                                  isSelected: !isSearching && !showsOverview && tab == selectedTab,
+                                                  navigationSelection: navigationSelection) {
                                 select(tab)
                             }
                             .id(tab.rawValue)
                         }
                     }
                 }
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 1)
                 .padding(.bottom, 8)
             }
             .onChange(of: selectedTab) { tab in
@@ -69,65 +81,60 @@ struct SettingsSidebar: View {
             case .down: 1
             default: 0
             }
-            guard offset != 0, let tab = SettingsSidebarRow.tab(movingBy: offset, from: selectedTab) else { return }
-            select(tab)
+            guard offset != 0 else { return }
+            if showsOverview {
+                if offset > 0, let first = SettingsSidebarRow.tabs.first { select(first) }
+            } else if let tab = SettingsSidebarRow.tab(movingBy: offset, from: selectedTab) {
+                select(tab)
+            } else if offset < 0 {
+                selectOverview()
+            }
         }
     }
 }
 
 private struct SettingsSidebarTabRow: View {
-    let tab: SettingsTab
+    let title: String
+    let symbol: String
     let isSelected: Bool
+    let navigationSelection: Namespace.ID
     let select: () -> Void
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AnimationsEnabled private var showAnimations
-    @State private var hovered = false
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
-
-    private static let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+    @AnimationsEnabled private var showAnimations
 
     var body: some View {
         Button(action: select) {
-            Label {
-                Text(verbatim: tab.localizedTitle)
-                    .font(.callout.weight(isSelected ? .semibold : .regular))
+            HStack(spacing: 9) {
+                OrbitDockModuleIcon(symbol: symbol, size: 27)
+                Text(verbatim: title)
+                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
                     .foregroundStyle(.primary)
-                    .lineLimit(1)
-            } icon: {
-                Image(systemName: tab.systemImage)
-                    .foregroundStyle(OrbitDockOptics.accent(scheme))
-                    .frame(width: 24, height: 24)
-                    .background(OrbitDockSurface(radius: 8, selected: isSelected))
+                    .lineLimit(1).minimumScaleFactor(0.85)
+                Spacer(minLength: 0)
+                Capsule().fill(OrbitDockOptics.accent(scheme))
+                    .frame(width: 3, height: 17).opacity(isSelected ? 1 : 0)
             }
-            .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+            .padding(7)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 if isSelected {
                     OrbitDockSurface(radius: 12, selected: true)
-                } else if hovered {
-                    Self.shape.fill(OrbitDockOptics.accent(scheme).opacity(reduceTransparency ? 0.16 : 0.09))
+                        .matchedGeometryEffect(id: "orbit-dock-navigation", in: navigationSelection)
                 }
             }
             .overlay {
-                if isSelected, differentiateWithoutColor {
-                    Self.shape.strokeBorder(.primary, lineWidth: 1.5)
+                if isSelected && differentiateWithoutColor {
+                    RoundedRectangle(cornerRadius: 12).strokeBorder(.primary, lineWidth: 1.5)
+                        .allowsHitTesting(false)
                 }
             }
-            .overlay(alignment: .leading) {
-                Capsule().fill(OrbitDockOptics.accent(scheme))
-                    .frame(width: 3, height: 17)
-                    .opacity(isSelected ? 1 : 0)
-                    .allowsHitTesting(false)
-            }
-            .contentShape(Self.shape)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .onHover { hovered = $0 }
-        .animation(reduceMotion || !showAnimations ? nil : .easeOut(duration: 0.16), value: hovered)
-        .animation(reduceMotion || !showAnimations ? nil : .easeOut(duration: 0.16), value: isSelected)
+        .buttonStyle(OrbitDockCardStyle(radius: 12))
+        .animation(reduceMotion || !showAnimations ? nil : .spring(response: 0.29, dampingFraction: 0.88), value: isSelected)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

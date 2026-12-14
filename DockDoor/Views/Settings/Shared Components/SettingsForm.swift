@@ -1,7 +1,19 @@
 import SwiftUI
 
+private struct OrbitDockSettingsTabKey: EnvironmentKey {
+    static let defaultValue: SettingsTab? = nil
+}
+
+extension EnvironmentValues {
+    var orbitDockSettingsTab: SettingsTab? {
+        get { self[OrbitDockSettingsTabKey.self] }
+        set { self[OrbitDockSettingsTabKey.self] = newValue }
+    }
+}
+
 struct SettingsFormView<Content: View, Header: View>: View {
     @Environment(\.settingsScrollTarget) private var scrollTarget
+    @Environment(\.orbitDockSettingsTab) private var settingsTab
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let content: Content
     let header: Header
@@ -13,22 +25,28 @@ struct SettingsFormView<Content: View, Header: View>: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            Form {
-                content
-            }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .modifier(SoftTopScrollEdge())
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if Header.self != EmptyView.self {
-                    header
-                        .padding(.horizontal, 20)
-                        .padding(.top, 12)
-                        .padding(.bottom, 6)
-                        .background(OrbitDockSurface(radius: 19))
-                        .allowsHitTesting(false)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if let settingsTab {
+                        OrbitDockModuleIntro(tab: settingsTab)
+                    }
+                    if Header.self != EmptyView.self {
+                        header
+                            .frame(maxWidth: .infinity)
+                            .padding(12)
+                            .background(OrbitDockSurface(radius: 19))
+                            .allowsHitTesting(false)
+                    }
+                    content
                 }
+                .padding(.horizontal, 26).padding(.top, 24).padding(.bottom, 28)
+                .frame(maxWidth: 860)
+                .frame(maxWidth: .infinity, alignment: .top)
+                .font(.system(size: 13))
+                .toggleStyle(.switch)
+                .pickerStyle(.menu)
             }
+            .modifier(SoftTopScrollEdge())
             .onChange(of: scrollTarget) { target in
                 guard let target else { return }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
@@ -46,7 +64,7 @@ struct SettingsFormView<Content: View, Header: View>: View {
                 }
             }
         }
-        .frame(minWidth: 650, idealWidth: 700, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -67,29 +85,55 @@ private struct SoftTopScrollEdge: ViewModifier {
 }
 
 struct SettingsSection<Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.orbitDockSettingsTab) private var tab
     let title: LocalizedStringKey
-    var footer: LocalizedStringKey?
-    @ViewBuilder let content: Content
+    let footer: LocalizedStringKey?
+    let symbol: String?
+    let content: Content
 
-    init(_ title: LocalizedStringKey, footer: LocalizedStringKey? = nil, @ViewBuilder content: () -> Content) {
+    init(_ title: LocalizedStringKey, footer: LocalizedStringKey? = nil, symbol: String? = nil,
+         @ViewBuilder content: () -> Content) {
         self.title = title
         self.footer = footer
+        self.symbol = symbol
         self.content = content()
     }
 
     var body: some View {
-        Section {
-            content
-        } header: {
-            Text(title)
-                .font(.system(size: 13, weight: .semibold))
-        } footer: {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                OrbitDockModuleIcon(symbol: symbol ?? tab?.systemImage ?? "slider.horizontal.3", size: 33)
+                Text(title).font(.headline)
+                Spacer(minLength: 0)
+            }
+            Rectangle()
+                .fill(LinearGradient(colors: [OrbitDockOptics.accent(scheme).opacity(0.27), OrbitDockOptics.accent(scheme).opacity(0.04)], startPoint: .leading, endPoint: .trailing))
+                .frame(height: 1).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 17) {
+                content
+            }
+            .font(.system(size: 13))
+            .frame(maxWidth: .infinity, alignment: .leading)
             if let footer {
-                Text(footer)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                Text(footer).font(.footnote).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .padding(17)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(OrbitDockSurface(radius: 19))
+    }
+}
+
+struct OrbitDockSettingsNotice<Content: View>: View {
+    let content: Content
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+    var body: some View {
+        content
+            .padding(17)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(OrbitDockSurface(radius: 19))
     }
 }
 

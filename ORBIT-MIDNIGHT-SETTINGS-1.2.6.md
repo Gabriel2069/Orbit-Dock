@@ -1,0 +1,8 @@
+# Orbit Dock 1.2.6 · composição do painel de ajustes
+
+Base publicada v1.2.5 (479661268f02849ef12236ef708498d555c689a8). Referência aprovada: Orbit Click 1.5.2, 8795da6cfd42c57e370e69862de3156175061c25, SettingsView.swift e OrbitMidnight.swift, manual ÁTRIO https://github.com/Gabriel2069/Oficina/blob/main/docs/identidade/orbit-midnight/README.md. Decisão do usuário: organização visual próxima do Click, mantendo miniaturas e menu superior aprovados.
+
+- Janela nativa com botões reais do macOS, sidebar flutuante 210 pt (adaptação dos 190 do Click para onze categorias e rótulos), marca Orbit existente, busca, teclado e rodapé de estado/versão. Campo Midnight ocupa a janela toda.
+- Visão geral com ilustração vetorial estática de janelas, estado baseado nas preferências de prévias, alternador e Cmd+Tab, atalhos de navegação reais. Sem captura ou atividade nova. Os estados indicam habilitação, não certificam permissões ou operação.
+- Cada categoria conserva seus controles e ações; cabeçalho 30 pt, hero 24 pt, cartões 19 pt, padding 17 pt, hierarquia e ícones Click. Form convertido em scroll com cartões explícitos; prévia de configuração move-se junto do conteúdo, sem editar seu componente. Busca conserva IDs e scroll de destino. Controles nativos preservados. Materiais maiores e animações finitas respeitam preferências.
+- Sem mudanças em Views/Hover Window, dockStyle.swift, SettingsMockPreview.swift, AppDelegate.swift, marca, captura, permissões, atualizador, dados ou dependências. Incremento de versão e pipeline de distribuição existente. Verificação de escopo por comparação de árvores e compilação/pacote existentes. Inspeção física, foco e ergonomia ainda dependem do Mac do usuário. Nenhum custo adicional.

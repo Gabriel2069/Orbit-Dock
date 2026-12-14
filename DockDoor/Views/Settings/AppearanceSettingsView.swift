@@ -9,7 +9,7 @@ struct AppearanceSettingsView: View {
     var body: some View {
         SettingsFormView {
             if !permissionsChecker.screenRecordingPermission {
-                Section {
+                OrbitDockSettingsNotice {
                     CompactModeWarningBanner(
                         hasScreenRecordingPermission: permissionsChecker.screenRecordingPermission,
                         disableImagePreview: disableImagePreview

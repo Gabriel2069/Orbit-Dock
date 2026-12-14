@@ -24,7 +24,7 @@ struct GesturesSettingsView: View {
                 gestureGroup(title: "On a Dock Icon", gestures: WindowGestureArea.dock.gestures)
                 gestureGroup(title: "On the Menu Bar", gestures: WindowGestureArea.menuBar.gestures)
                 optionsSection
-                Section {
+                OrbitDockSettingsNotice {
                     SettingsNote(
                         icon: "info.circle",
                         text: "While Window Gestures is on, two-finger scrolling on title bars, running Dock icons and the menu bar is used for these gestures."
@@ -54,7 +54,7 @@ struct GesturesSettingsView: View {
     // MARK: - Hero
 
     private var heroSection: some View {
-        SettingsSection("Window Gestures") {
+        SettingsSection("Window Gestures", symbol: "hand.draw") {
             GestureDemoCarousel(gestures: Self.heroGestures)
                 .frame(width: 240, height: 170)
                 .frame(maxWidth: .infinity)
@@ -113,7 +113,7 @@ struct GesturesSettingsView: View {
     // MARK: - Options
 
     private var optionsSection: some View {
-        SettingsSection("Options") {
+        SettingsSection("Options", symbol: "slider.horizontal.3") {
             let sensitivityBinding = Binding<Double>(
                 get: { Double(sensitivity) },
                 set: { sensitivity = CGFloat($0) }
