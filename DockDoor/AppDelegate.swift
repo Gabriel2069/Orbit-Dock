@@ -14,6 +14,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var activeAppIndicator: ActiveAppIndicatorCoordinator?
     private var dockLocker: DockLocker?
     private var statusBarItem: NSStatusItem?
+    private var memoryPressureSource: DispatchSourceMemoryPressure?
     private let windowActionsMenu = WindowActionsMenuController()
     private var updaterController: SPUStandardUpdaterController
     @ObservedObject var updaterState: UpdaterState
@@ -72,7 +73,27 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             removeMenuBar()
         }
 
-        MediaRemoteService.shared.activate()
+        reconcileMediaService()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(preferencesDidChange),
+            name: UserDefaults.didChangeNotification, object: nil
+        )
+        for name in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(
+                self, selector: #selector(handleSystemSleep), name: name, object: nil
+            )
+        }
+        let pressure = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+        pressure.setEventHandler { [weak self] in
+            guard let self, let source = self.memoryPressureSource else { return }
+            let critical = source.data.contains(.critical)
+            WindowUtil.trimCachedImages(critical: critical)
+            if critical {
+                Task { @MainActor in await LiveCaptureManager.shared.stopAllStreams() }
+            }
+        }
+        memoryPressureSource = pressure
+        pressure.resume()
         ScreenReservations.shared.start()
 
         if !Defaults[.launched] {
@@ -169,6 +190,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        memoryPressureSource?.cancel()
+        memoryPressureSource = nil
+        NotificationCenter.default.removeObserver(self)
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
         wakeRecoveryTask?.cancel()
         WindowUtil.saveWindowOrderFromCache()
         URLCache.shared.removeAllCachedResponses()
@@ -248,6 +273,26 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var wakeRecoveryTask: Task<Void, Never>?
     private var screenParametersDebounce: DispatchWorkItem?
 
+    private func reconcileMediaService() {
+        if Defaults[.showSpecialAppControls], Defaults[.enableMediaWidget],
+           Defaults[.mediaDetectionMode] == .universal {
+            MediaRemoteService.shared.activate()
+        } else {
+            MediaRemoteService.shared.deactivate()
+        }
+    }
+
+    @objc private func preferencesDidChange() {
+        DispatchQueue.main.async { [weak self] in self?.reconcileMediaService() }
+    }
+
+    @objc private func handleSystemSleep() {
+        wakeRecoveryTask?.cancel()
+        screenParametersDebounce?.cancel()
+        previewCoordinator?.hideWindow()
+        Task { @MainActor in await LiveCaptureManager.shared.stopAllStreams() }
+    }
+
     @objc private func handleScreenParametersChanged() {
         screenParametersDebounce?.cancel()
         let workItem = DispatchWorkItem { [weak self] in self?.handleSystemWake() }
@@ -286,6 +331,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func recoverObserversAndTaps() {
+        reconcileImagePreviewWithPermission()
+        reconcileMediaService()
+        if !WindowUtil.shouldCaptureWindowImages() {
+            WindowUtil.trimCachedImages(clearAll: true)
+            Task { @MainActor in await LiveCaptureManager.shared.stopAllStreams() }
+        }
         dockObserver?.reset()
         keybindHelper?.recover()
         appClosureObserver?.reset()

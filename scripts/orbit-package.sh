@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION=1.0.0
+VERSION=1.1.0
 mkdir -p build
 xcodebuild -project DockDoor.xcodeproj -scheme DockDoor -configuration Release \
   -destination 'generic/platform=macOS' -derivedDataPath build/DerivedData \

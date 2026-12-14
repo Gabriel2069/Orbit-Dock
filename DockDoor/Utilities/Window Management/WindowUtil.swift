@@ -563,11 +563,16 @@ extension WindowUtil {
         }
         cgImage = capturedImage
 
-        // Only scale down if previewScale is greater than 1
-        let previewScale = Int(Defaults[.windowPreviewImageScale])
-        if previewScale > 1 {
-            let newWidth = Int(cgImage.width) / previewScale
-            let newHeight = Int(cgImage.height) / previewScale
+        // Nominal captures are sized for thumbnails rather than full-display storage.
+        // The explicit Best setting retains the original high-resolution behavior.
+        let storedScale = Defaults[.windowPreviewImageScale]
+        let previewScale = storedScale.isFinite ? min(4, max(1, storedScale)) : 1
+        let nominalLimit = Defaults[.windowImageCaptureQuality] == .best ? 1.0 :
+            max(1.0, Double(max(cgImage.width, cgImage.height)) / 1600.0)
+        let divisor = max(Double(previewScale), nominalLimit)
+        if divisor > 1 {
+            let newWidth = max(1, Int(Double(cgImage.width) / divisor))
+            let newHeight = max(1, Int(Double(cgImage.height) / divisor))
             let colorSpace = cgImage.colorSpace ?? CGColorSpaceCreateDeviceRGB()
             let bitmapInfo = cgImage.bitmapInfo
             guard let context = CGContext(
@@ -1616,6 +1621,10 @@ extension WindowUtil {
 
     static func purgeAppCache(with pid: pid_t) {
         desktopSpaceWindowCacheManager.writeCache(pid: pid, windowSet: [])
+    }
+
+    static func trimCachedImages(critical: Bool = false, clearAll: Bool = false) {
+        desktopSpaceWindowCacheManager.trimImages(critical: critical, clearAll: clearAll)
     }
 
     static func purgeAllCaches() {

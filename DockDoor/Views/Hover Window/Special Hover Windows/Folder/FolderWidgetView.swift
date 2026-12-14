@@ -251,16 +251,21 @@ private struct FolderWidgetListView: View {
     @State private var accessState: FolderWidgetAccessState = .loading
     @State private var sortedItems: [FolderWidgetItem] = []
     @State private var hasCompletedInitialLoad = false
+    @State private var reloadGeneration = UUID()
+    @State private var sortGeneration = UUID()
+    @State private var sortTask: Task<Void, Never>?
 
     private let rowHeight: CGFloat = 48
 
     var body: some View {
         content
-            .task {
+            .task(id: showHiddenFiles) {
                 await reload()
             }
-            .onChange(of: showHiddenFiles) { _ in
-                Task { await reload() }
+            .onDisappear {
+                reloadGeneration = UUID()
+                sortGeneration = UUID()
+                sortTask?.cancel()
             }
             .onChange(of: sortOrder) { newOrder in
                 resort(order: newOrder, reversed: isSortReversed)
@@ -376,7 +381,13 @@ private struct FolderWidgetListView: View {
     }
 
     private func reload() async {
-        await MainActor.run { applyContentChange { accessState = .loading } }
+        let generation = UUID()
+        await MainActor.run {
+            reloadGeneration = generation
+            sortGeneration = UUID()
+            sortTask?.cancel()
+            applyContentChange { accessState = .loading }
+        }
 
         let urlToLoad = FolderWidgetAuthorization.resolvedAuthorizedURL(for: url) ?? url
         let didStartAccessing = urlToLoad.startAccessingSecurityScopedResource()
@@ -387,7 +398,9 @@ private struct FolderWidgetListView: View {
         }
 
         let result = await FolderWidgetLoader.loadItems(from: urlToLoad, showHiddenFiles: showHiddenFiles)
+        guard !Task.isCancelled else { return }
         await MainActor.run {
+            guard reloadGeneration == generation else { return }
             applyContentChange { accessState = result }
             resort(order: sortOrder, reversed: isSortReversed)
         }
@@ -407,12 +420,16 @@ private struct FolderWidgetListView: View {
             return
         }
 
-        Task.detached(priority: .userInitiated) {
-            let sorted = Self.sort(items, order: order, reversed: reversed)
-            await MainActor.run {
-                applyContentChange { sortedItems = sorted }
-                hasCompletedInitialLoad = true
-            }
+        sortTask?.cancel()
+        let generation = UUID()
+        sortGeneration = generation
+        sortTask = Task { @MainActor in
+            let sorted = await Task.detached(priority: .userInitiated) {
+                Self.sort(items, order: order, reversed: reversed)
+            }.value
+            guard !Task.isCancelled, sortGeneration == generation else { return }
+            applyContentChange { sortedItems = sorted }
+            hasCompletedInitialLoad = true
         }
     }
 

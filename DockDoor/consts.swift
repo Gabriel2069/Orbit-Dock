@@ -4,8 +4,8 @@ import Defaults
 import Foundation
 import SwiftUI
 
-let optimisticScreenSizeWidth = NSScreen.main!.frame.width
-let optimisticScreenSizeHeight = NSScreen.main!.frame.height
+let optimisticScreenSizeWidth = NSScreen.main?.frame.width ?? 1440
+let optimisticScreenSizeHeight = NSScreen.main?.frame.height ?? 900
 
 let roughHeightCap = optimisticScreenSizeHeight / 3
 let roughWidthCap = optimisticScreenSizeWidth / 3

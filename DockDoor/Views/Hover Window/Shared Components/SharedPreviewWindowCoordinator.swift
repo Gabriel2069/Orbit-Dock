@@ -303,8 +303,9 @@ final class SharedPreviewWindowCoordinator: NSPanel {
         panelAnchor = nil
 
         let currentDockPos = DockUtils.getDockPosition()
-        let currentScreen = NSScreen.main ?? NSScreen.screens.first!
-        windowSwitcherCoordinator.setWindows([], dockPosition: currentDockPos, bestGuessMonitor: currentScreen)
+        if let currentScreen = NSScreen.main ?? NSScreen.screens.first {
+            windowSwitcherCoordinator.setWindows([], dockPosition: currentDockPos, bestGuessMonitor: currentScreen)
+        }
         windowSwitcherCoordinator.setShowing(.both, toState: false)
         orderOut(nil)
         publishTapSnapshot()

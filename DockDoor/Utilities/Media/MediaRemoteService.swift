@@ -100,6 +100,10 @@ final class MediaRemoteService: ObservableObject {
         guard isActive else { return }
         isActive = false
         controller.stopListening()
+        resyncWork?.cancel()
+        resyncWork = nil
+        lastSeekTime = nil
+        clearState()
     }
 
     // MARK: - Playback Controls
@@ -167,6 +171,7 @@ final class MediaRemoteService: ObservableObject {
     // MARK: - Private
 
     private func handleTrackInfo(_ trackInfo: TrackInfo?) {
+        guard isActive else { return }
         guard let trackInfo else {
             clearState()
             return

@@ -24,7 +24,7 @@ enum FolderWidgetAccessState: Equatable {
 
 enum FolderWidgetLoader {
     static func loadItems(from url: URL, showHiddenFiles: Bool) async -> FolderWidgetAccessState {
-        await Task.detached(priority: .userInitiated) {
+        let worker = Task.detached(priority: .userInitiated) { () -> FolderWidgetAccessState in
             let fileManager = FileManager.default
 
             guard fileManager.fileExists(atPath: url.path) else {
@@ -48,6 +48,7 @@ enum FolderWidgetLoader {
                 )
 
                 let items = urls.compactMap { itemURL -> FolderWidgetItem? in
+                    guard !Task.isCancelled else { return nil }
                     let values = try? itemURL.resourceValues(forKeys: [
                         .isDirectoryKey,
                         .contentModificationDateKey,
@@ -74,7 +75,8 @@ enum FolderWidgetLoader {
             } catch {
                 return .failed
             }
-        }.value
+        }
+        return await withTaskCancellationHandler(operation: { await worker.value }, onCancel: { worker.cancel() })
     }
 }
 

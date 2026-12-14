@@ -124,7 +124,9 @@ final class LiveCaptureManager {
 
     func getCapture(windowID: CGWindowID, quality: LivePreviewQuality, frameRate: LivePreviewFrameRate) -> WindowLiveCapture {
         if let existing = captures[windowID] {
-            return existing
+            if existing.matches(quality: quality, frameRate: frameRate) { return existing }
+            captures.removeValue(forKey: windowID)
+            existing.forceStopNonBlocking()
         }
 
         let capture = WindowLiveCapture(windowID: windowID, quality: quality, frameRate: frameRate)
@@ -174,6 +176,10 @@ final class WindowLiveCapture: ObservableObject {
         self.windowID = windowID
         self.quality = quality
         self.frameRate = frameRate
+    }
+
+    func matches(quality: LivePreviewQuality, frameRate: LivePreviewFrameRate) -> Bool {
+        self.quality == quality && self.frameRate == frameRate
     }
 
     func startCapture() async {
@@ -239,6 +245,8 @@ final class WindowLiveCapture: ObservableObject {
             }
         }
 
+        config.width = max(1, config.width)
+        config.height = max(1, config.height)
         config.minimumFrameInterval = CMTime(value: 1, timescale: frameRate.frameRate)
         config.pixelFormat = kCVPixelFormatType_32BGRA
         config.showsCursor = false

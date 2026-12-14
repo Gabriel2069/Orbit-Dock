@@ -356,7 +356,7 @@ final class OrbitUpdater {
         let paths = list.split(separator: "\n")
         guard !paths.isEmpty, paths.count < 30000,
               paths.allSatisfy({ path in
-                  (path == "Orbit Dock.app" || path.hasPrefix("Orbit Dock.app/") || path.hasPrefix("__MACOSX/Orbit Dock.app/"))
+                  (path == "Orbit Dock.app" || path.hasPrefix("Orbit Dock.app/") || path == "__MACOSX/" || path == "__MACOSX/Orbit Dock.app" || path.hasPrefix("__MACOSX/Orbit Dock.app/") || path == "__MACOSX/._Orbit Dock.app")
                   && !path.split(separator: "/").contains("..")
                   && !path.contains("\\")
               }) else { throw Failure.badDownload }

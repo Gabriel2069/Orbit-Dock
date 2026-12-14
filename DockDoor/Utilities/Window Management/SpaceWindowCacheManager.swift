@@ -108,7 +108,11 @@ class SpaceWindowCacheManager {
         cacheLock.lock()
         defer { cacheLock.unlock() }
         let oldWindowSet = windowCache[pid] ?? []
-        windowCache[pid] = windowSet
+        if windowSet.isEmpty {
+            windowCache.removeValue(forKey: pid)
+        } else {
+            windowCache[pid] = windowSet
+        }
 
         let suppressionDepth = coordinatorNotificationSuppressionCounts[pid] ?? 0
         guard suppressionDepth == 0 else {
@@ -135,12 +139,14 @@ class SpaceWindowCacheManager {
         let addedWindows = windowSet.filter { addedWindowIDs.contains($0.id) }
         notifyCoordinatorOfAddedWindows(Set(addedWindows))
 
+        let oldByID = Dictionary(oldWindowSet.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let newByID = Dictionary(windowSet.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let persistingWindowIDs = oldWindowIDs.intersection(newWindowIDs)
         var updatedWindows: [WindowInfo] = []
 
         for windowID in persistingWindowIDs {
-            if let oldWindow = oldWindowSet.first(where: { $0.id == windowID }),
-               let newWindow = windowSet.first(where: { $0.id == windowID }),
+            if let oldWindow = oldByID[windowID],
+               let newWindow = newByID[windowID],
                oldWindow != newWindow || oldWindow.viewSnapshot != newWindow.viewSnapshot
             {
                 updatedWindows.append(newWindow)
@@ -156,7 +162,11 @@ class SpaceWindowCacheManager {
         var currentWindowSet = windowCache[pid] ?? []
         let oldWindowSet = currentWindowSet
         update(&currentWindowSet)
-        windowCache[pid] = currentWindowSet
+        if currentWindowSet.isEmpty {
+            windowCache.removeValue(forKey: pid)
+        } else {
+            windowCache[pid] = currentWindowSet
+        }
 
         let suppressionDepth = coordinatorNotificationSuppressionCounts[pid] ?? 0
         guard suppressionDepth == 0 else {
@@ -183,12 +193,14 @@ class SpaceWindowCacheManager {
         let addedWindows = currentWindowSet.filter { addedWindowIDs.contains($0.id) }
         notifyCoordinatorOfAddedWindows(Set(addedWindows))
 
+        let oldByID = Dictionary(oldWindowSet.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let newByID = Dictionary(currentWindowSet.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let persistingWindowIDs = oldWindowIDs.intersection(newWindowIDs)
         var updatedWindows: [WindowInfo] = []
 
         for windowID in persistingWindowIDs {
-            if let oldWindow = oldWindowSet.first(where: { $0.id == windowID }),
-               let newWindow = currentWindowSet.first(where: { $0.id == windowID }),
+            if let oldWindow = oldByID[windowID],
+               let newWindow = newByID[windowID],
                oldWindow != newWindow || oldWindow.viewSnapshot != newWindow.viewSnapshot
             {
                 updatedWindows.append(newWindow)
@@ -222,6 +234,35 @@ class SpaceWindowCacheManager {
                 return
             }
             notifyCoordinatorOfRemovedWindows([windowToRemove])
+        }
+    }
+
+    /// Drop stale images without removing window metadata or the last available
+    /// thumbnail of a minimized/hidden window during ordinary memory pressure.
+    func trimImages(critical: Bool, clearAll: Bool = false) {
+        cacheLock.lock()
+        defer { cacheLock.unlock() }
+        let cutoff = Date().addingTimeInterval(critical ? -5 : -30)
+        for pid in Array(windowCache.keys) {
+            guard let windows = windowCache[pid] else { continue }
+            var next = windows
+            var changed: [WindowInfo] = []
+            for window in windows {
+                guard window.image != nil,
+                      clearAll || (window.imageCapturedTime < cutoff &&
+                          (critical || (!window.isMinimized && !window.isHidden)))
+                else { continue }
+                var copy = window
+                copy.image = nil
+                copy.imageCapturedTime = .distantPast
+                next.remove(window)
+                next.insert(copy)
+                changed.append(copy)
+            }
+            if !changed.isEmpty {
+                windowCache[pid] = next
+                notifyCoordinatorOfUpdatedWindows(changed)
+            }
         }
     }
 
