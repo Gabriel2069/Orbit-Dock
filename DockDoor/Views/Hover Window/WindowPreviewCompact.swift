@@ -126,6 +126,8 @@ struct WindowPreviewCompact: View, Equatable {
                         }
                     }
                 }
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                .layoutPriority(1)
             }
 
             Spacer(minLength: 0)
@@ -154,7 +156,8 @@ struct WindowPreviewCompact: View, Equatable {
             }
         }
         .padding(.vertical, 8)
-        .frame(width: appearance.previewWidth, height: appearance.compactModeItemSize.rowHeight, alignment: .leading)
+        .frame(width: appearance.previewWidth, alignment: .leading)
+        .frame(minHeight: appearance.compactModeItemSize.rowHeight, alignment: .leading)
         .clipped()
         .background {
             let cornerRadius = appearance.radii.card

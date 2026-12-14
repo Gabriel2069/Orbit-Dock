@@ -1,0 +1,6 @@
+# Orbit Dock 1.2.3 · correção de geometria
+Base v1.2.2 5e93cc7db99bc365d2bfbb21b41a5432dde9ec85, CI 49198064976 aprovado. Relato visual: Opera GX (título comprimido, mídia) e WhatsApp minimizado (painel sobre o Dock). Não se altera paleta, material, raio, ícones, sombras, painel de ajustes ou menu.
+- Conversão AX top-left→AppKit bottom-left correta; área disponível e ancoragem derivadas do item do Dock e visibleFrame; limita sobreposição à margem transparente e preserva offset configurado dentro desse limite. Notificações duplicadas atualizam a borda interna do Dock sem recriar cartões; a preferência de âncora estável mantém o eixo longitudinal.
+- Medição real para painel Dock e limites de tamanho; desativa âncora anterior enquanto substitui conteúdo. Grid mede novamente alterações de estado/título/presença de imagem; não mede cada atualização de imagem. Reajuste após mudança estrutural.
+- Largura mínima de mídia e prioridade para títulos compactos; altura compacta pode acomodar conteúdo sem cortar. Nenhuma alteração estética.
+- Compilação e pacote pelo workflow existente; sem novos testes extensos, timers recorrentes ou serviços. Teste físico dos exemplos do usuário e de Dock lateral/oculto ainda pendente. Causas inferidas por inspeção, não reprodução em Mac.

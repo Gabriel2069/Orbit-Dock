@@ -208,10 +208,23 @@ struct CardGridScrollView: NSViewRepresentable {
                 container.scrollsVertically = representable.layout.scrollsVertically
                 rebuild(in: container, representable: representable)
             } else if contentKey != representable.contentKey {
+                let oldKey = contentKey
                 contentKey = representable.contentKey
-                makeCard = representable.makeCard
-                for (item, hostingView) in hostingViews {
-                    hostingView.rootView = Self.hostedCard(representable.makeCard(item))
+                // Image refreshes alone keep the cheap path. A transition to/from a
+                // compact card, changed title, or minimized/hidden state needs new frames.
+                let geometryChanged = oldKey.count != contentKey.count || zip(oldKey, contentKey).contains { pair in
+                    let (old, new) = pair
+                    return old.id != new.id || old.pid != new.pid || old.windowName != new.windowName ||
+                        old.isMinimized != new.isMinimized || old.isHidden != new.isHidden ||
+                        (old.imagePointer == nil) != (new.imagePointer == nil)
+                }
+                if geometryChanged {
+                    rebuild(in: container, representable: representable)
+                } else {
+                    makeCard = representable.makeCard
+                    for (item, hostingView) in hostingViews {
+                        hostingView.rootView = Self.hostedCard(representable.makeCard(item))
+                    }
                 }
             }
         }
@@ -249,8 +262,17 @@ struct CardGridScrollView: NSViewRepresentable {
             frames = Self.frames(for: layout, sizes: sizes)
             let maxX = frames.values.map(\.maxX).max() ?? 0
             let maxY = frames.values.map(\.maxY).max() ?? 0
-            contentSize = CGSize(width: maxX + layout.inset, height: maxY + layout.inset)
+            let previousSize = contentSize
+            contentSize = CGSize(width: ceil(maxX + layout.inset), height: ceil(maxY + layout.inset))
             container.contentSize = contentSize
+            if previousSize != .zero, previousSize != contentSize, representable.isInteractive {
+                // One deferred fit after structural changes, not on live image frames.
+                DispatchQueue.main.async { [weak self, weak container] in
+                    guard let self, let container, self.container === container, container.window?.isVisible == true else { return }
+                    container.invalidateIntrinsicContentSize()
+                    self.previewCoordinator?.onFrameRefreshNeeded?()
+                }
+            }
 
             // Cards that cannot be on screen at open are created after the first frame so opening pays only for the visible rows.
             let eagerExtent = NSScreen.main.map { layout.isHorizontal ? $0.visibleFrame.height : $0.visibleFrame.width } ?? .greatestFiniteMagnitude
@@ -305,6 +327,9 @@ struct CardGridScrollView: NSViewRepresentable {
             let hasTitle: Bool
             let windowless: Bool
             let hasImage: Bool
+            let minimized: Bool
+            let hidden: Bool
+            let title: String?
 
             init?(item: FlowItem, layout: Layout, coordinator: PreviewStateCoordinator?) {
                 guard case let .window(index) = item, let coordinator, index < coordinator.windows.count,
@@ -316,6 +341,9 @@ struct CardGridScrollView: NSViewRepresentable {
                 hasTitle = !(window.windowName ?? "").isEmpty && window.windowName != window.app.localizedName
                 windowless = window.isWindowlessApp
                 hasImage = window.image != nil
+                minimized = window.isMinimized
+                hidden = window.isHidden
+                title = layout.compact || !hasImage ? window.windowName : nil
             }
         }
 

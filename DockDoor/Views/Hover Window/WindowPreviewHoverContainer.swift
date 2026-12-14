@@ -153,7 +153,7 @@ struct WindowPreviewHoverContainer: View {
 
         guard !calculatedDimensionsMap.isEmpty else {
             let fallback = MediaControlsLayout.embeddedArtworkSize + MediaControlsLayout.artworkTextSpacing + 165
-            return shouldUseCompactMode ? previewWidth : fallback
+            return shouldUseCompactMode ? max(previewWidth, fallback) : fallback
         }
 
         var minWidth = 0.0
@@ -165,11 +165,11 @@ struct WindowPreviewHoverContainer: View {
             }
         }
 
-        if shouldUseCompactMode {
-            return previewWidth
+        if shouldUseCompactMode || previewStateCoordinator.windows.contains(where: { $0.image == nil && !$0.isWindowlessApp }) {
+            return max(previewWidth, MediaControlsLayout.embeddedArtworkSize + MediaControlsLayout.artworkTextSpacing + 165)
         }
 
-        return minWidth
+        return max(minWidth, MediaControlsLayout.embeddedArtworkSize + MediaControlsLayout.artworkTextSpacing + 165)
     }
 
     private var shouldUseCompactMode: Bool {
@@ -1091,7 +1091,7 @@ struct WindowPreviewHoverContainer: View {
             embeddedContentView()
                 .frame(
                     minWidth: shouldUseCompactMode ? nil : (isHorizontal ? nil : dims?.size.width),
-                    maxWidth: shouldUseCompactMode ? appearance.previewWidth + 2 * CardRadius.innerPadding : nil,
+                    maxWidth: shouldUseCompactMode ? max(minimumEmbeddedWidth, appearance.previewWidth + 2 * CardRadius.innerPadding) : nil,
                     minHeight: isHorizontal ? (shouldUseCompactMode ? nil : dims?.size.height) : nil
                 )
                 .fixedSize(horizontal: false, vertical: shouldUseCompactMode)

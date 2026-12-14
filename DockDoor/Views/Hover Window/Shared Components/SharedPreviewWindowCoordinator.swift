@@ -59,7 +59,7 @@ final class SharedPreviewWindowCoordinator: NSPanel {
     private var previousHoverWindowOrigin: CGPoint?
 
     private var anchoredDockItem: (element: AXUIElement, iconRect: CGRect)?
-    private var panelAnchor: (screen: NSScreen, origin: (CGSize) -> CGPoint)?
+    private var panelAnchor: (screen: NSScreen, origin: (CGSize) -> CGPoint, sizeLimit: CGSize)?
 
     private(set) var hasScreenRecordingPermission: Bool = PermissionsChecker.hasScreenRecordingPermission()
 
@@ -331,9 +331,10 @@ final class SharedPreviewWindowCoordinator: NSPanel {
         hostingView.layoutSubtreeIfNeeded()
 
         guard let panelAnchor else { return }
-        let visibleFrame = panelAnchor.screen.visibleFrame
         let fittingSize = hostingView.fittingSize
-        let newSize = CGSize(width: min(fittingSize.width, visibleFrame.width), height: min(fittingSize.height, visibleFrame.height))
+        guard fittingSize.width.isFinite, fittingSize.height.isFinite,
+              fittingSize.width > 0, fittingSize.height > 0 else { return }
+        let newSize = boundedPanelSize(fittingSize, limit: panelAnchor.sizeLimit)
         guard let newOrigin = anchoredOrigin(for: newSize) else { return }
         let targetFrame = CGRect(origin: newOrigin, size: newSize)
         guard targetFrame != frame else { return }
@@ -375,12 +376,16 @@ final class SharedPreviewWindowCoordinator: NSPanel {
     {
         let hostingView = NSHostingView(rootView: view)
 
+        panelAnchor = nil
         if let oldContentView = contentView {
             oldContentView.removeFromSuperview()
         }
         contentView = hostingView
 
-        let newHoverWindowSize = hostingView.fittingSize
+        hostingView.layoutSubtreeIfNeeded()
+        let limit = panelSizeLimit(screen: mouseScreen, dockIconRect: dockIconRect,
+                                   dockItemFrame: dockItemFrameOverride, position: dockPositionOverride ?? DockUtils.getDockPosition())
+        let newHoverWindowSize = boundedPanelSize(hostingView.fittingSize, limit: limit)
         let isDockIconAnchored = dockItemElement != nil && dockIconRect != nil
 
         let origin: (CGSize) -> CGPoint = if isDockIconAnchored, let dockIconRect {
@@ -405,7 +410,7 @@ final class SharedPreviewWindowCoordinator: NSPanel {
         panelAnchor = nil
         applyWindowFrame(finalFrame, animated: true, dockPositionOverride: dockPositionOverride)
         previousHoverWindowOrigin = position
-        panelAnchor = (mouseScreen, origin)
+        panelAnchor = (mouseScreen, origin, limit)
     }
 
     @MainActor
@@ -443,6 +448,7 @@ final class SharedPreviewWindowCoordinator: NSPanel {
                                                     hasScreenRecordingPermission: hasScreenRecordingPermission)
         let newHostingView = NSHostingView(rootView: hoverView)
 
+        panelAnchor = nil
         if let oldContentView = contentView {
             oldContentView.removeFromSuperview()
         }
@@ -451,6 +457,9 @@ final class SharedPreviewWindowCoordinator: NSPanel {
         elapsed = renderStartTime.map { (CFAbsoluteTimeGetCurrent() - $0) * 1000 } ?? 0
         DebugLogger.log("PreviewRender", details: "calculating fittingSize (+\(String(format: "%.1f", elapsed))ms)")
 
+        let limit = centerOnScreen ? mouseScreen.visibleFrame.size : panelSizeLimit(
+            screen: mouseScreen, dockIconRect: dockIconRect, dockItemFrame: dockItemFrameOverride,
+            position: dockPositionOverride ?? DockUtils.getDockPosition())
         let newHoverWindowSize: CGSize
         do {
             let expectedContentSize = windowSwitcherCoordinator.expectedContentSize
@@ -464,22 +473,25 @@ final class SharedPreviewWindowCoordinator: NSPanel {
                 elapsed = renderStartTime.map { (CFAbsoluteTimeGetCurrent() - $0) * 1000 } ?? 0
                 DebugLogger.log("PreviewRender", details: "using predicted size, fittingSize skipped: \(targetSize) (+\(String(format: "%.1f", elapsed))ms)")
             } else {
+                newHostingView.layoutSubtreeIfNeeded()
                 let fittingSize = newHostingView.fittingSize
 
                 elapsed = renderStartTime.map { (CFAbsoluteTimeGetCurrent() - $0) * 1000 } ?? 0
                 DebugLogger.log("PreviewRender", details: "fittingSize done: \(fittingSize) (+\(String(format: "%.1f", elapsed))ms)")
 
-                targetSize = expectedContentSize == .zero
-                    ? fittingSize
-                    : CGSize(
-                        width: max(fittingSize.width, expectedContentSize.width),
-                        height: max(fittingSize.height, expectedContentSize.height)
-                    )
+                // Dock previews mix image cards, compact fallbacks and widgets. Their actual
+                // measured content, not an image-only estimate, determines the panel extent.
+                if !centerOnScreen, fittingSize.width.isFinite, fittingSize.height.isFinite,
+                   fittingSize.width > 0, fittingSize.height > 0 {
+                    targetSize = fittingSize
+                } else {
+                    targetSize = expectedContentSize == .zero
+                        ? fittingSize
+                        : CGSize(width: max(fittingSize.width, expectedContentSize.width),
+                                 height: max(fittingSize.height, expectedContentSize.height))
+                }
             }
-            newHoverWindowSize = CGSize(
-                width: min(targetSize.width, mouseScreen.visibleFrame.width),
-                height: min(targetSize.height, mouseScreen.visibleFrame.height)
-            )
+            newHoverWindowSize = boundedPanelSize(targetSize, limit: limit)
         }
 
         let isDockIconAnchored = !centerOnScreen && dockItemElement != nil && dockIconRect != nil
@@ -512,7 +524,7 @@ final class SharedPreviewWindowCoordinator: NSPanel {
         setFrame(finalFrame, display: false)
         applyWindowFrame(finalFrame, animated: animated, dockPositionOverride: dockPositionOverride)
         previousHoverWindowOrigin = position
-        panelAnchor = (mouseScreen, origin)
+        panelAnchor = (mouseScreen, origin, limit)
 
         elapsed = renderStartTime.map { (CFAbsoluteTimeGetCurrent() - $0) * 1000 } ?? 0
         DebugLogger.log("PreviewRender", details: "window frame applied, render complete (+\(String(format: "%.1f", elapsed))ms)")
@@ -624,102 +636,84 @@ final class SharedPreviewWindowCoordinator: NSPanel {
         return CGPoint(x: xPosition, y: yPosition)
     }
 
-    private func calculateWindowPosition(mouseLocation: CGPoint?, windowSize: CGSize, screen: NSScreen, dockIconRect: CGRect, dockPositionOverride: DockPosition? = nil) -> CGPoint {
-        guard let mouseLocation else { return .zero }
-        let screenFrame = screen.frame
-        let dockPosition = dockPositionOverride ?? DockUtils.getDockPosition()
+    // The AX origin is the top-left of the icon, not its AppKit bottom-left.
+    private func appKitDockRect(_ rect: CGRect, screen: NSScreen) -> CGRect {
+        let top = DockObserver.cgPointFromNSPoint(rect.origin, forScreen: screen)
+        return CGRect(x: top.x, y: top.y - rect.height, width: rect.width, height: rect.height)
+    }
 
-        // Use the anchored icon rect when anchoring is enabled, otherwise use the freshly captured rect
-        let iconRect = (Defaults[.anchorDockPreviewPosition] ? anchoredDockItem?.iconRect : nil) ?? dockIconRect
-        let flippedIconRect = CGRect(
-            origin: DockObserver.cgPointFromNSPoint(iconRect.origin, forScreen: screen),
-            size: iconRect.size
-        )
+    private func boundedPanelSize(_ size: CGSize, limit: CGSize) -> CGSize {
+        CGSize(width: max(1, min(size.width.isFinite ? ceil(size.width) : limit.width, limit.width)),
+               height: max(1, min(size.height.isFinite ? ceil(size.height) : limit.height, limit.height)))
+    }
 
-        var xPosition: CGFloat
-        var yPosition: CGFloat
+    // The outer transparent gutter is intentionally allowed to approach the Dock,
+    // but the visible card must not cover it even with magnification/auto-hide.
+    private func dockGap() -> CGFloat {
+        max(Defaults[.bufferFromDock], -HoverContainerPadding.container + 6)
+    }
 
-        switch dockPosition {
-        case .bottom, .cmdTab:
-            xPosition = flippedIconRect.midX - (windowSize.width / 2)
-            yPosition = flippedIconRect.minY
-        case .left:
-            xPosition = flippedIconRect.maxX
-            yPosition = flippedIconRect.midY - (windowSize.height / 2) - flippedIconRect.height
-        case .right:
-            xPosition = flippedIconRect.minX - windowSize.width
-            yPosition = flippedIconRect.midY - (windowSize.height / 2) - flippedIconRect.height
-        default:
-            xPosition = mouseLocation.x - (windowSize.width / 2)
-            yPosition = mouseLocation.y - (windowSize.height / 2)
-        }
-
-        let bufferFromDock = Defaults[.bufferFromDock]
-        switch dockPosition {
-        case .left:
-            xPosition += bufferFromDock
-        case .right:
-            xPosition -= bufferFromDock
+    private func dockPlacementBounds(screen: NSScreen, icon: CGRect, position: DockPosition) -> CGRect {
+        let visible = screen.visibleFrame
+        let gap = dockGap()
+        switch position {
         case .bottom:
-            yPosition += bufferFromDock
-        case .cmdTab:
-            yPosition += 5
+            let lower = min(visible.maxY - 1, max(visible.minY, icon.maxY) + gap)
+            return CGRect(x: visible.minX, y: lower, width: visible.width, height: visible.maxY - lower)
+        case .top:
+            let upper = max(visible.minY + 1, min(visible.maxY, icon.minY) - gap)
+            return CGRect(x: visible.minX, y: visible.minY, width: visible.width, height: upper - visible.minY)
+        case .left:
+            let left = min(visible.maxX - 1, max(visible.minX, icon.maxX) + gap)
+            return CGRect(x: left, y: visible.minY, width: visible.maxX - left, height: visible.height)
+        case .right:
+            let right = max(visible.minX + 1, min(visible.maxX, icon.minX) - gap)
+            return CGRect(x: visible.minX, y: visible.minY, width: right - visible.minX, height: visible.height)
         default:
-            break
+            return visible
         }
+    }
 
-        xPosition = max(screenFrame.minX, min(xPosition, screenFrame.maxX - windowSize.width))
-        yPosition = max(screenFrame.minY, min(yPosition, screenFrame.maxY - windowSize.height))
+    private func panelSizeLimit(screen: NSScreen, dockIconRect: CGRect?, dockItemFrame: CGRect?, position: DockPosition) -> CGSize {
+        guard let icon = dockIconRect.map({ appKitDockRect($0, screen: screen) }) ?? dockItemFrame else {
+            return screen.visibleFrame.size
+        }
+        return dockPlacementBounds(screen: screen, icon: icon, position: position).size
+    }
 
-        return CGPoint(x: xPosition, y: yPosition)
+    private func calculateWindowPosition(mouseLocation: CGPoint?, windowSize: CGSize, screen: NSScreen, dockIconRect: CGRect, dockPositionOverride: DockPosition? = nil) -> CGPoint {
+        let dockPosition = dockPositionOverride ?? DockUtils.getDockPosition()
+        if dockPosition == .cmdTab, mouseLocation == nil { return .zero }
+        let iconRect = (Defaults[.anchorDockPreviewPosition] ? anchoredDockItem?.iconRect : nil) ?? dockIconRect
+        return calculateWindowPositionFromFrame(mouseLocation: mouseLocation, windowSize: windowSize, screen: screen,
+                                                dockItemFrame: appKitDockRect(iconRect, screen: screen), dockPositionOverride: dockPositionOverride)
     }
 
     private func calculateWindowPositionFromFrame(mouseLocation: CGPoint?, windowSize: CGSize, screen: NSScreen, dockItemFrame: CGRect, dockPositionOverride: DockPosition? = nil) -> CGPoint {
-        let screenFrame = screen.frame
         let dockPosition = dockPositionOverride ?? DockUtils.getDockPosition()
-        let flippedIconRect = dockItemFrame
-
-        var xPosition: CGFloat
-        var yPosition: CGFloat
-
+        let icon = dockItemFrame
+        let bounds = dockPlacementBounds(screen: screen, icon: icon, position: dockPosition)
+        let proposed: CGPoint
         switch dockPosition {
-        case .bottom, .cmdTab, .cli:
-            xPosition = flippedIconRect.midX - (windowSize.width / 2)
-            yPosition = flippedIconRect.maxY
+        case .bottom:
+            proposed = CGPoint(x: icon.midX - windowSize.width / 2, y: bounds.minY)
+        case .top:
+            proposed = CGPoint(x: icon.midX - windowSize.width / 2, y: bounds.maxY - windowSize.height)
         case .left:
-            xPosition = flippedIconRect.maxX
-            yPosition = flippedIconRect.midY - (windowSize.height / 2)
+            proposed = CGPoint(x: bounds.minX, y: icon.midY - windowSize.height / 2)
         case .right:
-            xPosition = flippedIconRect.minX - windowSize.width
-            yPosition = flippedIconRect.midY - (windowSize.height / 2)
-        default:
-            if let mouseLocation {
-                xPosition = mouseLocation.x - (windowSize.width / 2)
-                yPosition = mouseLocation.y - (windowSize.height / 2)
-            } else {
-                xPosition = flippedIconRect.midX - (windowSize.width / 2)
-                yPosition = flippedIconRect.maxY
-            }
-        }
-
-        let bufferFromDock = Defaults[.bufferFromDock]
-        switch dockPosition {
-        case .left:
-            xPosition += bufferFromDock
-        case .right:
-            xPosition -= bufferFromDock
-        case .bottom, .cli:
-            yPosition += bufferFromDock
+            proposed = CGPoint(x: bounds.maxX - windowSize.width, y: icon.midY - windowSize.height / 2)
         case .cmdTab:
-            yPosition += 5
-        default:
-            break
+            proposed = CGPoint(x: icon.midX - windowSize.width / 2, y: icon.maxY + 5)
+        case .cli:
+            proposed = CGPoint(x: icon.midX - windowSize.width / 2, y: icon.maxY + Defaults[.bufferFromDock])
+        case .unknown:
+            proposed = mouseLocation.map { CGPoint(x: $0.x - windowSize.width / 2, y: $0.y - windowSize.height / 2) }
+                ?? CGPoint(x: icon.midX - windowSize.width / 2, y: icon.maxY)
         }
-
-        xPosition = max(screenFrame.minX, min(xPosition, screenFrame.maxX - windowSize.width))
-        yPosition = max(screenFrame.minY, min(yPosition, screenFrame.maxY - windowSize.height))
-
-        return CGPoint(x: xPosition, y: yPosition)
+        let clamp = (dockPosition == .cmdTab || dockPosition == .cli || dockPosition == .unknown) ? screen.frame : bounds
+        return CGPoint(x: max(clamp.minX, min(proposed.x, clamp.maxX - windowSize.width)),
+                       y: max(clamp.minY, min(proposed.y, clamp.maxY - windowSize.height)))
     }
 
     @MainActor
@@ -840,9 +834,35 @@ final class SharedPreviewWindowCoordinator: NSPanel {
             if newPID != currentlyDisplayedPID {
                 anchoredDockItem = nil
             } else if anchoredDockItem?.element == dockItemElement, isVisible {
-                // Same dock item element is already displayed and anchored.
-                // Skip re-display to prevent position bouncing from duplicate AX notifications
-                // (e.g. dock auto-hide at 0s). Window list updates arrive via mergeWindowsIfShowing.
+                // Keep the user's stable along-Dock anchor, but update the inward edge
+                // when magnification or auto-hide moves the icon. Do not rebuild the cards.
+                if let fresh = dockIconRect, let previous = anchoredDockItem?.iconRect,
+                   let anchor = panelAnchor, centeredHoverWindowState == nil {
+                    let position = dockPositionOverride ?? DockUtils.getDockPosition()
+                    if position == .bottom || position == .top || position == .left || position == .right {
+                        var rect = fresh
+                        if Defaults[.anchorDockPreviewPosition] {
+                            if position.isHorizontalFlow { rect.origin.x = previous.midX - rect.width / 2 }
+                            else { rect.origin.y = previous.midY - rect.height / 2 }
+                        }
+                        let prior = appKitDockRect(previous, screen: anchor.screen)
+                        let updated = appKitDockRect(rect, screen: screen)
+                        let before = dockPlacementBounds(screen: anchor.screen, icon: prior, position: position)
+                        let after = dockPlacementBounds(screen: screen, icon: updated, position: position)
+                        let alongMoved = position.isHorizontalFlow ? abs(prior.midX - updated.midX) : abs(prior.midY - updated.midY)
+                        if abs(before.minX - after.minX) > 1 || abs(before.minY - after.minY) > 1 ||
+                           abs(before.maxX - after.maxX) > 1 || abs(before.maxY - after.maxY) > 1 || alongMoved > 1 {
+                            anchoredDockItem = (element: dockItemElement, iconRect: rect)
+                            let origin: (CGSize) -> CGPoint = { [unowned self] size in
+                                calculateWindowPositionFromFrame(mouseLocation: mouseLocation, windowSize: size, screen: screen,
+                                                                 dockItemFrame: updated, dockPositionOverride: position)
+                            }
+                            panelAnchor = (screen, origin, after.size)
+                            let size = boundedPanelSize(frame.size, limit: after.size)
+                            setFrame(CGRect(origin: origin(size), size: size), display: true)
+                        }
+                    }
+                }
                 return
             }
             currentlyDisplayedPID = newPID
