@@ -58,7 +58,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          VERSION=1.2.3
+          VERSION=1.2.4
           (cd dist && sha256sum -c SHA256SUMS.txt)
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "Version already published; increment version for new builds."
