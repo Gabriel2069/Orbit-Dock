@@ -203,7 +203,10 @@ struct SettingsView: View {
                         .resizable()
                         .scaledToFit()
                         .frame(width: 27, height: 27)
-                        .foregroundStyle(OrbitDockOptics.accent(scheme))
+                        .foregroundStyle(LinearGradient(colors: [
+                            Color(red: 168.0/255, green: 209.0/255, blue: 1),
+                            Color(red: 61.0/255, green: 99.0/255, blue: 166.0/255)
+                        ], startPoint: .topLeading, endPoint: .bottomTrailing))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Orbit Dock").font(.headline)
                         Text("MIDNIGHT").font(.system(size: 9, weight: .semibold, design: .monospaced))
@@ -219,7 +222,11 @@ struct SettingsView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             HStack(spacing: 6) {
-                Image(systemName: "rectangle.stack")
+                Image("OrbitDockSymbol")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 13, height: 13)
                     .foregroundStyle(OrbitDockOptics.accent(scheme))
                 Text("Orbit Midnight")
                     .font(.caption.weight(.medium))

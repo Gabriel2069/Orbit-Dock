@@ -22,26 +22,7 @@
               0,
               0
             ]
-          },
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "srgb:0.18,0.33,0.54,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "srgb:0.80,0.89,1.00,1.00000"
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "srgb:1.00,1.00,1.00,1.00000"
-              }
-            }
-          ]
+          }
         }
       ],
       "lighting": "individual",

@@ -203,7 +203,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if let icon = NSImage(named: NSImage.Name("OrbitDockSymbol")) ?? NSImage(systemSymbolName: "rectangle.stack", accessibilityDescription: "Orbit Dock") {
-            let iconSize = NSStatusBar.system.thickness * 0.9
+            let iconSize: CGFloat = min(18, NSStatusBar.system.thickness - 2)
             let resizedIcon = icon.resizedToFit(in: NSSize(width: iconSize, height: iconSize))
             resizedIcon.isTemplate = true
             button.image = resizedIcon

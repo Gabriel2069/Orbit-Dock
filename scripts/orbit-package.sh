@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION=1.2.4
+VERSION=1.2.5
 mkdir -p build
 # Test the portable dependency gate before spending time on the macOS build.
 printf 'DockDoor:\n\t/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit (compatibility version 1.0.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0)\n\t@rpath/libswift_Concurrency.dylib (compatibility version 1.0.0)\n' | awk -f scripts/verify-ui-dependencies.awk
@@ -15,6 +15,8 @@ if printf 'DockDoor:\n' | awk -f scripts/verify-ui-dependencies.awk; then
   echo "Dependency gate accepted empty input" >&2
   exit 1
 fi
+# Regenerate every fallback AppIcon raster before compiling the asset catalog.
+swift scripts/render-dock-icon.swift
 xcodebuild -project DockDoor.xcodeproj -scheme DockDoor -configuration Release \
   -destination 'generic/platform=macOS' -derivedDataPath build/DerivedData \
   -clonedSourcePackagesDirPath build/SourcePackages \
