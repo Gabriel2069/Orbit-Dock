@@ -1,0 +1,7 @@
+# Orbit Dock 1.1.2 · correção da assinatura de bibliotecas
+
+Base: 611530e2bbbc757d9db7f47cfb07e0b92d27e590. Evidência física: 1.1.1 aborta em dyld ao carregar MediaRemoteAdapter.framework, devido a Team IDs incompatíveis. A verificação anterior no CI não reproduziu o bloqueio no Mac do usuário.
+
+MediaRemoteAdapter é necessário aos controles universais de mídia: seu produto é dinâmico e o helper Perl carrega o próprio framework. Não removê-lo nem transformar o produto em estático sem redesenhar a ponte. Distribuição ad hoc sem Developer ID não fornece Team ID comum. Esta versão aplica com.apple.security.cs.disable-library-validation exclusivamente ao executável distribuído, preservando hardened runtime e as demais proteções. É uma redução de defesa do processo Orbit Dock contra carregamento de bibliotecas de terceiros; não altera Gatekeeper, SIP ou configurações globais. Não confundir assinatura ad hoc com autenticação de origem independente. Alternativas futuras: certificado Developer ID e assinatura comum ou isolamento da ponte em processo auxiliar.
+
+O empacotador assina código embutido e bundle de dentro para fora, confere assinatura, entitlement e runtime, e executa smoke test nos produtos finais DMG e ZIP. Dependências continuam fixadas no lockfile. Nenhuma despesa ou certificado contratado. CI e teste físico ainda necessários; não equivale a auditoria integral. Referência: https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.disable-library-validation

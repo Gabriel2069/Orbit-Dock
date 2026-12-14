@@ -54,7 +54,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          VERSION=1.1.1
+          VERSION=1.1.2
           (cd dist && sha256sum -c SHA256SUMS.txt)
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "Version already published; increment version for new builds."
@@ -62,4 +62,4 @@ jobs:
           fi
           gh release create "v$VERSION" "dist/OrbitDock-$VERSION.dmg" "dist/OrbitDock-$VERSION.zip" dist/SHA256SUMS.txt \
             --target "$GITHUB_SHA" --title "Orbit Dock $VERSION" --latest \
-            --notes "Apple Silicon · PT-BR · Orbit Midnight. Assinatura ad hoc, sem notarização. Atualizações consultadas no GitHub, com instalação confirmada. Correção de inicialização: remove o vínculo legado ao Sparkle, mantém o atualizador Orbit e verifica o carregamento do executável no CI. Inclui melhorias funcionais 1.1. Sem certificação integral ou validação física."
+            --notes "Apple Silicon · PT-BR · Orbit Midnight. Assinatura ad hoc, sem notarização. Atualizações consultadas no GitHub, com instalação confirmada. Correção de assinatura e carregamento das bibliotecas: preserva MediaRemoteAdapter e usa exceção de validação de bibliotecas somente no aplicativo ad hoc, com hardened runtime e verificação dos pacotes finais. Inclui melhorias funcionais 1.1. Sem certificação integral ou validação física."
