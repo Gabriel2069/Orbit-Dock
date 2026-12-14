@@ -2,8 +2,6 @@ import Defaults
 import SwiftUI
 
 struct WindowPreviewCompact: View, Equatable {
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let windowInfo: WindowInfo
     let index: Int
     let dockPosition: DockPosition
@@ -164,11 +162,11 @@ struct WindowPreviewCompact: View, Equatable {
             if !appearance.hidePreviewCardBackground {
                 BlurView(cornerRadius: cornerRadius, appearance: backgroundAppearance)
                     .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
-                    .borderedBackground(OrbitDockOptics.rim(scheme), lineWidth: 1.75, cornerRadius: cornerRadius)
+                    .borderedBackground(.primary.opacity(0.1), lineWidth: 1.75, cornerRadius: cornerRadius)
                     .padding(.horizontal, -CardRadius.innerPadding)
                     .overlay {
                         if isHighlighted {
-                            let highlightColor = appearance.hoverHighlightColor ?? OrbitDockOptics.accent(scheme)
+                            let highlightColor = appearance.hoverHighlightColor ?? Color(nsColor: .controlAccentColor)
                             RoundedRectangle(cornerRadius: cornerRadius)
                                 .fill(highlightColor.opacity(appearance.selectionOpacity))
                                 .padding(.horizontal, -CardRadius.innerPadding)
@@ -186,7 +184,7 @@ struct WindowPreviewCompact: View, Equatable {
             // Selection border drawn outside the card-background branch so the
             // selected item stays visible when hidePreviewCardBackground is on.
             if isHighlighted {
-                let highlightColor = appearance.hoverHighlightColor ?? OrbitDockOptics.accent(scheme)
+                let highlightColor = appearance.hoverHighlightColor ?? Color(nsColor: .controlAccentColor)
                 RoundedRectangle(cornerRadius: cornerRadius)
                     .strokeBorder(highlightColor, lineWidth: 2.5)
                     .padding(.horizontal, -CardRadius.innerPadding)
@@ -197,8 +195,8 @@ struct WindowPreviewCompact: View, Equatable {
         .contentShape(Rectangle())
         .onContinuousHover { phase in
             let setHoverState: (Bool) -> Void = { newState in
-                if appearance.showAnimations && !reduceMotion {
-                    withAnimation(.easeOut(duration: 0.16)) { isHovering = newState }
+                if appearance.showAnimations {
+                    withAnimation(.snappy(duration: 0.175)) { isHovering = newState }
                 } else {
                     isHovering = newState
                 }

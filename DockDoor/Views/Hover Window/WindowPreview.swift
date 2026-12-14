@@ -140,8 +140,6 @@ struct WindowTitlePresentation: Equatable {
 }
 
 struct WindowPreview: View, Equatable {
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let windowInfo: WindowInfo
     let onTap: (() -> Void)?
     let index: Int
@@ -852,11 +850,11 @@ struct WindowPreview: View, Equatable {
                 if !appearance.hidePreviewCardBackground {
                     BlurView(cornerRadius: cornerRadius, appearance: backgroundAppearance)
                         .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
-                        .borderedBackground(OrbitDockOptics.rim(scheme), lineWidth: 1.75, cornerRadius: cornerRadius)
+                        .borderedBackground(.primary.opacity(0.1), lineWidth: 1.75, cornerRadius: cornerRadius)
                         .padding(-CardRadius.innerPadding)
                         .overlay {
                             if finalIsSelected {
-                                let highlightColor = appearance.hoverHighlightColor ?? OrbitDockOptics.accent(scheme)
+                                let highlightColor = appearance.hoverHighlightColor ?? Color(nsColor: .controlAccentColor)
                                 RoundedRectangle(cornerRadius: cornerRadius)
                                     .fill(highlightColor.opacity(appearance.selectionOpacity))
                                     .padding(-CardRadius.innerPadding)
@@ -874,7 +872,7 @@ struct WindowPreview: View, Equatable {
                 // Selection border drawn outside the card-background branch so the
                 // selected item stays visible when hidePreviewCardBackground is on.
                 if finalIsSelected {
-                    let highlightColor = appearance.hoverHighlightColor ?? OrbitDockOptics.accent(scheme)
+                    let highlightColor = appearance.hoverHighlightColor ?? Color(nsColor: .controlAccentColor)
                     RoundedRectangle(cornerRadius: cornerRadius)
                         .strokeBorder(highlightColor, lineWidth: 2.5)
                         .padding(-CardRadius.innerPadding)
@@ -915,8 +913,8 @@ struct WindowPreview: View, Equatable {
             if isDraggingOver { return }
 
             let setHoverState: (Bool) -> Void = { newState in
-                if appearance.showAnimations && !reduceMotion {
-                    withAnimation(.easeOut(duration: 0.16)) {
+                if appearance.showAnimations {
+                    withAnimation(.snappy(duration: 0.175)) {
                         if windowSwitcherActive { isHoveringOverWindowSwitcherPreview = newState }
                         else { isHoveringOverDockPeekPreview = newState }
                     }

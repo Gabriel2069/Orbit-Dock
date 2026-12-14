@@ -2,7 +2,6 @@
 import SwiftUI
 
 struct MediaProgressBar: View {
-    @Environment(\.colorScheme) private var scheme
     @ObservedObject var mediaInfo: MediaInfo
     let dominantColor: Color?
     let showingLyrics: Bool
@@ -19,8 +18,8 @@ struct MediaProgressBar: View {
                         set: { newValue in mediaInfo.seek(to: newValue) }
                     ),
                     range: 0 ... max(mediaInfo.duration, 1),
-                    barColor: dominantColor ?? OrbitDockOptics.accent(scheme),
-                    backgroundColor: (dominantColor ?? OrbitDockOptics.accent(scheme)).opacity(0.23)
+                    barColor: dominantColor ?? .primary.opacity(0.8),
+                    backgroundColor: (dominantColor ?? .secondary).opacity(0.3)
                 )
                 .frame(height: MediaControlsLayout.embeddedProgressBarHeight - 2)
                 Text("-\(formatTime(max(0, mediaInfo.duration - time)))")

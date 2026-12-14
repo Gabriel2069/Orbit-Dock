@@ -463,8 +463,6 @@ private struct FolderWidgetListView: View {
 }
 
 private struct FolderWidgetItemRow: View {
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let item: FolderWidgetItem
     let action: () -> Void
 
@@ -525,14 +523,14 @@ private struct FolderWidgetItemRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .background(OrbitDockOptics.accent(scheme).opacity(isHovering ? 0.15 : 0.07))
+        .background(Color.gray.opacity(isHovering ? 0.24 : 0.14))
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(OrbitDockOptics.accent(scheme).opacity(isHovering ? 0.46 : 0.15), lineWidth: 1)
+                .strokeBorder(Color.primary.opacity(isHovering ? 0.14 : 0.08), lineWidth: 1)
         }
         .onHover { hovering in
-            withAnimation(showAnimations && !reduceMotion ? .easeOut(duration: 0.16) : nil) {
+            withAnimation(showAnimations ? .snappy(duration: 0.175) : nil) {
                 isHovering = hovering
             }
         }
