@@ -13,3 +13,6 @@ Base funcional confirmada pelo usuário: 1.1.2 (061b9e7078576abe5bfa8a6100a3689a
 O helper continua usando APIs privadas e Perl do sistema, como no upstream. Isolamento de processo não equivale a sandbox ou garantia contra abuso de permissões do usuário; hashes e assinatura ad hoc não são autenticação independente contra comprometimento de toda a distribuição. Não há notarização, certificado pago, auditoria integral ou benchmark. Chave de assinatura de atualizações independente exige provisionamento seguro sob controle do mantenedor, não incluído nesta rodada. Teste físico de reprodução, alternância de faixas, seek, retomada após suspensão e funcionamento de miniaturas continua necessário. Build/CI ainda a verificar.
 
 Referência: https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.disable-library-validation
+
+## Ajuste de CI
+A primeira execução compilou e assinou o binário, mas parou no awk do macOS por uma expressão regular inválida. O filtro foi extraído para um script portátil, com testes positivos, negativos e de entrada vazia antes da compilação. A exigência de ausência de dependências dinâmicas não autorizadas permanece. O pacote final ainda precisa passar pelo CI.

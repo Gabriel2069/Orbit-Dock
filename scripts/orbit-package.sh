@@ -3,6 +3,18 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION=1.1.3
 mkdir -p build
+# Test the portable dependency gate before spending time on the macOS build.
+printf 'DockDoor:\n\t/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit (compatibility version 1.0.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0)\n\t@rpath/libswift_Concurrency.dylib (compatibility version 1.0.0)\n' | awk -f scripts/verify-ui-dependencies.awk
+for dependency in '@rpath/MediaRemoteAdapter.framework/MediaRemoteAdapter' '@rpath/libswiftFake/evil.dylib' '/tmp/evil.dylib'; do
+  if printf 'DockDoor:\n\t%s (compatibility version 1.0.0)\n' "$dependency" | awk -f scripts/verify-ui-dependencies.awk; then
+    echo "Dependency gate accepted a forbidden test fixture" >&2
+    exit 1
+  fi
+done
+if printf 'DockDoor:\n' | awk -f scripts/verify-ui-dependencies.awk; then
+  echo "Dependency gate accepted empty input" >&2
+  exit 1
+fi
 xcodebuild -project DockDoor.xcodeproj -scheme DockDoor -configuration Release \
   -destination 'generic/platform=macOS' -derivedDataPath build/DerivedData \
   -clonedSourcePackagesDirPath build/SourcePackages \
@@ -59,10 +71,7 @@ verify_app() {
   fi
   codesign -dv --verbose=4 "$candidate" 2>&1 | grep 'flags=.*runtime'
   # Fail closed if the UI executable links any non-system dynamic code.
-  otool -L "$candidate/Contents/MacOS/DockDoor" | tail -n +2 | awk '
-    $1 !~ /^\/System\/Library\// && $1 !~ /^\/usr\/lib\// && $1 !~ /^@rpath\/libswift[^/]*\.dylib$/ {
-      print "Unexpected UI dependency:", $1; bad=1
-    } END { exit bad }'
+  otool -L "$candidate/Contents/MacOS/DockDoor" | awk -f scripts/verify-ui-dependencies.awk
   test "$(sha "$helper")" = "$(/usr/libexec/PlistBuddy -c 'Print :OrbitMediaBridgeSHA256' "$candidate/Contents/Info.plist")"
   test "$(sha "$script")" = "$(/usr/libexec/PlistBuddy -c 'Print :OrbitMediaScriptSHA256' "$candidate/Contents/Info.plist")"
   # Verify the system Perl process, not the privileged UI, can load the bridge.
