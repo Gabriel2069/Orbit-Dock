@@ -195,8 +195,11 @@ struct SettingsView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
-                    Image(systemName: "rectangle.stack.fill")
-                        .font(.system(size: 23, weight: .medium))
+                    Image("OrbitDockSymbol")
+                        .renderingMode(.template)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 27, height: 27)
                         .foregroundStyle(Color.accentColor)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Orbit Dock").font(.headline)
