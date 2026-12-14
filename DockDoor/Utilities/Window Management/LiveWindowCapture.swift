@@ -111,7 +111,11 @@ final class LiveCaptureManager {
         stopGeneration += 1
         let generationAtClose = stopGeneration
 
-        try? await Task.sleep(nanoseconds: UInt64(keepAlive) * 1_000_000_000)
+        do {
+            try await Task.sleep(nanoseconds: UInt64(min(keepAlive, 3600)) * 1_000_000_000)
+        } catch {
+            return
+        }
 
         guard stopGeneration == generationAtClose else { return }
 
@@ -137,11 +141,17 @@ final class LiveCaptureManager {
         captures.removeValue(forKey: windowID)
     }
 
+    func remove(windowID: CGWindowID, matching capture: WindowLiveCapture) {
+        guard captures[windowID] === capture else { return }
+        captures.removeValue(forKey: windowID)
+    }
+
     func stopAllStreams() async {
-        for capture in captures.values {
+        let previousCaptures = Array(captures.values)
+        captures.removeAll()
+        for capture in previousCaptures {
             await capture.stopAndCleanup()
         }
-        captures.removeAll()
     }
 }
 
@@ -156,6 +166,9 @@ final class WindowLiveCapture: ObservableObject {
     private var streamOutput: StreamOutput?
     private var stopGeneration = 0
     private(set) var lastFrame: CGImage?
+    private var captureEpoch = 0
+    private var isStarting = false
+    private var wantsCapture = false
 
     init(windowID: CGWindowID, quality: LivePreviewQuality, frameRate: LivePreviewFrameRate) {
         self.windowID = windowID
@@ -165,16 +178,27 @@ final class WindowLiveCapture: ObservableObject {
 
     func startCapture() async {
         stopGeneration += 1
-        guard stream == nil else { return }
+        wantsCapture = true
+        guard stream == nil, !isStarting else { return }
         guard WindowUtil.shouldCaptureWindowImages() else { return }
 
+        isStarting = true
+        let epoch = captureEpoch
+        defer {
+            isStarting = false
+            if wantsCapture, captureEpoch != epoch, stream == nil {
+                Task { @MainActor [weak self] in await self?.startCapture() }
+            }
+        }
+
         guard let content = await WindowUtil.getShareableContent(onScreenWindowsOnly: false),
-              let scWindow = content.windows.first(where: { $0.windowID == windowID })
+              let scWindow = content.windows.first(where: { $0.windowID == windowID }),
+              wantsCapture, captureEpoch == epoch, !Task.isCancelled
         else { return }
-        await startStream(for: scWindow)
+        await startStream(for: scWindow, epoch: epoch)
     }
 
-    private func startStream(for window: SCWindow) async {
+    private func startStream(for window: SCWindow, epoch: Int) async {
         let filter = SCContentFilter(desktopIndependentWindow: window)
 
         let config = SCStreamConfiguration()
@@ -182,6 +206,7 @@ final class WindowLiveCapture: ObservableObject {
         let backingScaleFactor = Int(NSScreen.main?.backingScaleFactor ?? 2.0)
         let windowWidth = Int(window.frame.width)
         let windowHeight = Int(window.frame.height)
+        guard windowWidth > 0, windowHeight > 0 else { return }
         let maxDim = quality.maxDimension
 
         if quality.useFullResolution {
@@ -217,6 +242,7 @@ final class WindowLiveCapture: ObservableObject {
         config.minimumFrameInterval = CMTime(value: 1, timescale: frameRate.frameRate)
         config.pixelFormat = kCVPixelFormatType_32BGRA
         config.showsCursor = false
+        config.capturesAudio = false
         config.queueDepth = quality.scaleFactor == 2 ? 5 : 3
         config.scalesToFit = true
 
@@ -234,14 +260,21 @@ final class WindowLiveCapture: ObservableObject {
 
             let output = StreamOutput { [weak self] image in
                 Task { @MainActor in
-                    self?.lastFrame = image
-                    self?.capturedImage = image
+                    guard let self, self.wantsCapture, self.captureEpoch == epoch else { return }
+                    self.lastFrame = image
+                    self.capturedImage = image
                 }
             }
 
             try newStream.addStreamOutput(output, type: .screen, sampleHandlerQueue: .global(qos: .userInteractive))
             try await newStream.startCapture()
 
+            guard wantsCapture, captureEpoch == epoch, !Task.isCancelled,
+                  WindowUtil.shouldCaptureWindowImages()
+            else {
+                try? await newStream.stopCapture()
+                return
+            }
             stream = newStream
             streamOutput = output
         } catch {
@@ -264,38 +297,43 @@ final class WindowLiveCapture: ObservableObject {
         stopGeneration += 1
         let generationAtStop = stopGeneration
 
-        try? await Task.sleep(nanoseconds: UInt64(keepAlive) * 1_000_000_000)
+        do {
+            try await Task.sleep(nanoseconds: UInt64(min(keepAlive, 3600)) * 1_000_000_000)
+        } catch {
+            return
+        }
 
         guard stopGeneration == generationAtStop else { return }
 
         await stopAndCleanup()
     }
 
-    func stopCapture() async {
-        guard let stream else { return }
-        try? await stream.stopCapture()
-        self.stream = nil
+    private func invalidateCapture() -> SCStream? {
+        wantsCapture = false
+        captureEpoch += 1
+        stopGeneration += 1
+        let previousStream = stream
+        stream = nil
         streamOutput = nil
         capturedImage = nil
+        lastFrame = nil
+        return previousStream
+    }
+
+    func stopCapture() async {
+        guard let previousStream = invalidateCapture() else { return }
+        try? await previousStream.stopCapture()
     }
 
     func stopAndCleanup() async {
-        guard let stream else { return }
-        streamOutput = nil
-        self.stream = nil
-        capturedImage = nil
-        lastFrame = nil
-        try? await stream.stopCapture()
-        LiveCaptureManager.shared.remove(windowID: windowID)
+        LiveCaptureManager.shared.remove(windowID: windowID, matching: self)
+        await stopCapture()
     }
 
     func forceStopNonBlocking() {
-        guard let stream else { return }
-        let streamToStop = stream
-        self.stream = nil
-        streamOutput = nil
+        guard let previousStream = invalidateCapture() else { return }
         Task.detached {
-            try? await streamToStop.stopCapture()
+            try? await previousStream.stopCapture()
         }
     }
 }
