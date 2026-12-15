@@ -150,6 +150,14 @@ struct WindowActionsMenuContent: View {
     let handleWindowAction: (WindowAction) -> Void
 
     var body: some View {
+        if !windowInfo.isWindowlessApp {
+            Button {
+                OrbitPinController.shared.toggle(windowInfo)
+            } label: {
+                Label(OrbitPinController.shared.isPinned(windowInfo) ? "Desafixar janela" : "Fixar acima das outras janelas", systemImage: "pin")
+            }
+            Divider()
+        }
         let groups = WindowAction.availableGroups(for: windowInfo)
         ForEach(groups) { entry in
             if entry.id != groups.first?.id {

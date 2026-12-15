@@ -9,6 +9,15 @@ enum SettingsSearchCatalog {
 
     private static let generalItems: [SettingsSearchItem] = [
         SettingsSearchItem(
+            id: "general.orbitPinShortcut",
+            title: String(localized: "Atalho global de janela fixada"),
+            description: String(localized: "⌃⌥⌘P fixa ou desafixa a janela ativa. Também disponível no menu da miniatura."),
+            keywords: ["pin", "always on top", "floating", "mirror", "shortcut", "fixar", "janela"],
+            tab: "General",
+            section: "Orbit Pin",
+            icon: "pin"
+        ),
+        SettingsSearchItem(
             id: "general.leaveReview",
             title: String(localized: "Leave a Review"),
             description: String(localized: "Share your experience on Product Hunt"),

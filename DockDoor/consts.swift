@@ -110,6 +110,7 @@ extension Defaults.Keys {
     static let showBigControlsWhenNoValidWindows = Key<Bool>("showBigControlsWhenNoValidWindows", default: true)
     static let showMassActionButtons = Key<Bool>("showMassActionButtons", default: true)
     static let enablePinning = Key<Bool>("enablePinning", default: true)
+    static let orbitPinShortcutEnabled = Key<Bool>("orbitPinShortcutEnabled", default: true)
 
     static let persistedWindowOrder = Key<[WindowOrderPersistence.PersistedWindowEntry]>("persistedWindowOrder", default: [])
     static let showAnimations = Key<Bool>("showAnimations", default: true)

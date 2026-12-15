@@ -42,6 +42,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         applyAppearanceMode(Defaults[.appAppearanceMode])
 
         reconcileImagePreviewWithPermission()
+        Task { @MainActor in OrbitPinController.shared.configureShortcut() }
 
         // Set global AX timeout to prevent hangs from unresponsive apps
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1.0)
@@ -83,7 +84,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             let critical = source.data.contains(.critical)
             WindowUtil.trimCachedImages(critical: critical)
             if critical {
-                Task { @MainActor in await LiveCaptureManager.shared.stopAllStreams() }
+                Task { @MainActor in
+                    OrbitPinController.shared.unpinAll()
+                    await LiveCaptureManager.shared.stopAllStreams()
+                }
             }
         }
         memoryPressureSource = pressure
@@ -184,6 +188,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        OrbitPinController.shared.shutdown()
         memoryPressureSource?.cancel()
         memoryPressureSource = nil
         NotificationCenter.default.removeObserver(self)
@@ -232,6 +237,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         actionsItem.image = NSImage(systemSymbolName: "rectangle.stack", accessibilityDescription: nil)
         actionsItem.image?.isTemplate = true
         menu.addItem(actionsItem)
+        let pinItem = NSMenuItem(title: "Orbit Pin", action: nil, keyEquivalent: "")
+        pinItem.submenu = OrbitPinController.shared.menu
+        pinItem.image = NSImage(systemSymbolName: "pin", accessibilityDescription: nil)
+        pinItem.image?.isTemplate = true
+        menu.addItem(pinItem)
         menu.addItem(NSMenuItem.separator())
         addAction("Buscar atualizações…", symbol: "arrow.triangle.2.circlepath", action: #selector(checkForUpdatesWrapper))
         menu.addItem(NSMenuItem.separator())
@@ -289,14 +299,21 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func preferencesDidChange() {
-        DispatchQueue.main.async { [weak self] in self?.reconcileMediaService() }
+        DispatchQueue.main.async { [weak self] in
+            self?.reconcileMediaService()
+            OrbitPinController.shared.configureShortcut()
+            OrbitPinController.shared.enforcePrivacy()
+        }
     }
 
     @objc private func handleSystemSleep() {
         wakeRecoveryTask?.cancel()
         screenParametersDebounce?.cancel()
         previewCoordinator?.hideWindow()
-        Task { @MainActor in await LiveCaptureManager.shared.stopAllStreams() }
+        Task { @MainActor in
+            OrbitPinController.shared.suspend()
+            await LiveCaptureManager.shared.stopAllStreams()
+        }
     }
 
     @objc private func handleScreenParametersChanged() {
@@ -307,6 +324,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func handleSystemWake() {
+        Task { @MainActor in OrbitPinController.shared.resume() }
         wakeRecoveryTask?.cancel()
 
         wakeRecoveryTask = Task {

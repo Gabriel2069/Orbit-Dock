@@ -12,6 +12,7 @@ struct MainSettingsView: View {
     var body: some View {
         SettingsFormView {
             applicationBasicsSection
+            OrbitPinSettingsView()
             activeAppIndicatorSection
             backupAndRestoreSection
             supportAndContributionsSection
