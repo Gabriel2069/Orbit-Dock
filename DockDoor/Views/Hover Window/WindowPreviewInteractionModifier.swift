@@ -156,6 +156,9 @@ struct WindowActionsMenuContent: View {
             } label: {
                 Label(OrbitPinController.shared.isPinned(windowInfo) ? "Desafixar janela" : "Fixar acima das outras janelas", systemImage: "pin")
             }
+            Button { OrbitPinController.shared.pinVideo(windowInfo) } label: {
+                Label("Fixar vídeo (modo Cinema)", systemImage: "pip")
+            }
             Divider()
         }
         let groups = WindowAction.availableGroups(for: windowInfo)

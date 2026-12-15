@@ -51,7 +51,7 @@ final class OrbitPinController: NSObject, ObservableObject, NSMenuDelegate {
                 guard let event else { return OSStatus(eventNotHandledErr) }
                 var identifier = EventHotKeyID()
                 let result = GetEventParameter(event, EventParamName(kEventParamDirectObject),
-                    EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &identifier)
+                    EventParamType(typeEventHotKeyID), nil, numericCast(MemoryLayout<EventHotKeyID>.size), nil, &identifier)
                 guard result == noErr, identifier.signature == 0x4F50494E, identifier.id == 1 else {
                     return OSStatus(eventNotHandledErr)
                 }
@@ -79,7 +79,7 @@ final class OrbitPinController: NSObject, ObservableObject, NSMenuDelegate {
         shortcutAvailable = false
     }
 
-    func toggleFocused() {
+    func toggleFocused(cinema: Bool = false) {
         // Never guess from a stale preview when the exact focused window is absent.
         guard AXIsProcessTrusted(),
               let app = NSWorkspace.shared.frontmostApplication,
@@ -90,7 +90,7 @@ final class OrbitPinController: NSObject, ObservableObject, NSMenuDelegate {
             report("Selecione uma janela de outro aplicativo e autorize Acessibilidade.")
             return
         }
-        toggle(window)
+        if cinema { pinVideo(window) } else { toggle(window) }
     }
 
     func isPinned(_ window: WindowInfo) -> Bool {
@@ -104,6 +104,19 @@ final class OrbitPinController: NSObject, ObservableObject, NSMenuDelegate {
     func toggle(_ window: WindowInfo) {
         let key = key(for: window)
         if sessions[key] != nil { unpin(key); return }
+        pin(window, cinema: false)
+    }
+
+    func pinVideo(_ window: WindowInfo) {
+        if let existing = sessions[key(for: window)] {
+            existing.setCinema(true)
+            return
+        }
+        pin(window, cinema: true)
+    }
+
+    private func pin(_ window: WindowInfo, cinema: Bool) {
+        let key = key(for: window)
         guard active, !window.isWindowlessApp, !window.isMinimized, !window.isHidden,
               key.windowID != 0, key.pid != ProcessInfo.processInfo.processIdentifier,
               !window.ownerApp.isTerminated, !WindowUtil.isAppFiltered(window.app),
@@ -123,7 +136,7 @@ final class OrbitPinController: NSObject, ObservableObject, NSMenuDelegate {
         let name = window.app.localizedName ?? "Aplicativo"
         let title = window.windowName.flatMap { $0.isEmpty ? nil : $0 } ?? name
         let entry = Entry(id: key, title: title, appName: name)
-        let session = OrbitPinSession(entry: entry, source: window) { [weak self] key, reason in
+        let session = OrbitPinSession(entry: entry, source: window, cinema: cinema) { [weak self] key, reason in
             guard let self else { return }
             self.unpin(key)
             if let reason { self.message = reason }
@@ -201,6 +214,10 @@ final class OrbitPinController: NSObject, ObservableObject, NSMenuDelegate {
         focused.target = self
         focused.image = NSImage(systemSymbolName: "pin", accessibilityDescription: nil)
         menu.addItem(focused)
+        let cinema = NSMenuItem(title: "Fixar vídeo (modo Cinema)", action: #selector(cinemaAction), keyEquivalent: "")
+        cinema.target = self
+        cinema.image = NSImage(systemSymbolName: "pip", accessibilityDescription: nil)
+        menu.addItem(cinema)
         menu.addItem(.separator())
         if entries.isEmpty {
             let item = NSMenuItem(title: "Nenhuma janela fixada", action: nil, keyEquivalent: "")
@@ -228,6 +245,7 @@ final class OrbitPinController: NSObject, ObservableObject, NSMenuDelegate {
     }
 
     @objc private func focusedAction() { toggleFocused() }
+    @objc private func cinemaAction() { toggleFocused(cinema: true) }
     @objc private func clearAction() { unpinAll() }
     @objc private func unpinAction(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? Key else { return }
@@ -242,6 +260,12 @@ private final class OrbitPinSession: NSObject, ObservableObject, NSWindowDelegat
     @Published private(set) var image: CGImage?
     @Published var opacity = 1.0
     @Published private(set) var state = "Conectando…"
+    @Published private(set) var cinema: Bool
+    @Published private(set) var requestedFPS: Int32
+    @Published private(set) var appliedFPS: Int32 = 0
+    @Published private(set) var crop = CGRect(x: 0, y: 0, width: 1, height: 1)
+    private var sourceSize = CGSize.zero
+    private var rateTask: Task<Void, Never>?
     private let onClose: (OrbitPinController.Key, String?) -> Void
     private var panel: NSPanel?
     private var stream: SCStream?
@@ -250,10 +274,12 @@ private final class OrbitPinSession: NSObject, ObservableObject, NSWindowDelegat
     private var closed = false
     private let created = Date()
 
-    init(entry: OrbitPinController.Entry, source: WindowInfo,
+    init(entry: OrbitPinController.Entry, source: WindowInfo, cinema: Bool,
          onClose: @escaping (OrbitPinController.Key, String?) -> Void) {
         self.entry = entry
         self.source = source
+        self.cinema = cinema
+        self.requestedFPS = cinema ? 30 : 15
         self.onClose = onClose
         super.init()
     }
@@ -272,6 +298,7 @@ private final class OrbitPinSession: NSObject, ObservableObject, NSWindowDelegat
                             backing: .buffered, defer: false)
         panel.title = "Orbit Pin · \(entry.appName)"
         panel.titlebarAppearsTransparent = true
+        panel.titleVisibility = cinema ? .hidden : .visible
         panel.appearance = NSAppearance(named: .darkAqua)
         panel.backgroundColor = NSColor(srgbRed: 12/255, green: 16/255, blue: 27/255, alpha: 1)
         panel.level = .floating
@@ -301,21 +328,15 @@ private final class OrbitPinSession: NSObject, ObservableObject, NSWindowDelegat
             if !closed { fail("A janela não pôde ser capturada.") }
             return
         }
-        let config = SCStreamConfiguration()
-        let scale = min(2, 1280 / max(window.frame.width, window.frame.height))
-        config.width = max(1, Int(window.frame.width * scale))
-        config.height = max(1, Int(window.frame.height * scale))
-        config.minimumFrameInterval = CMTime(value: 1, timescale: 15)
-        config.queueDepth = 3
-        config.pixelFormat = kCVPixelFormatType_32BGRA
-        config.showsCursor = false
-        config.capturesAudio = false
-        config.scalesToFit = true
-        let sink = OrbitPinStreamOutput(onFrame: { [weak self] frame in
+        sourceSize = window.frame.size
+        let initialRate = requestedFPS
+        let config = configuration(rate: initialRate)
+        let sink = OrbitPinStreamOutput(onFrame: { [weak self] frame, consumed in
             Task { @MainActor in
+                defer { consumed() }
                 guard let self, !self.closed else { return }
                 self.image = frame
-                self.state = "Ao vivo"
+                if self.state == "Conectando…" { self.state = "Ao vivo" }
             }
         }, onStop: { [weak self] in
             Task { @MainActor in self?.fail("A captura da janela foi interrompida.") }
@@ -330,10 +351,88 @@ private final class OrbitPinSession: NSObject, ObservableObject, NSWindowDelegat
             }
             stream = candidate
             output = sink
+            appliedFPS = initialRate
+            updateRateIfNeeded()
         } catch {
             try? await candidate.stopCapture()
             if !closed { fail("Não foi possível iniciar a captura: \(error.localizedDescription)") }
         }
+    }
+
+    private func configuration(rate: Int32) -> SCStreamConfiguration {
+        let config = SCStreamConfiguration()
+        let maxDimension: CGFloat = rate == 30 ? 1920 : 1280
+        let scale = min(2, maxDimension / max(1, max(sourceSize.width, sourceSize.height)))
+        config.width = max(1, Int(sourceSize.width * scale))
+        config.height = max(1, Int(sourceSize.height * scale))
+        config.minimumFrameInterval = CMTime(value: 1, timescale: rate)
+        config.queueDepth = 3
+        config.pixelFormat = kCVPixelFormatType_32BGRA
+        config.showsCursor = false
+        config.capturesAudio = false
+        config.scalesToFit = true
+        return config
+    }
+
+    func setCinema(_ enabled: Bool) {
+        guard !closed else { return }
+        cinema = enabled
+        panel?.titleVisibility = enabled ? .hidden : .visible
+        setRate(enabled ? 30 : 15)
+    }
+
+    func setRate(_ rate: Int32) {
+        guard !closed, (cinema ? [Int32(30), Int32(60)] : [Int32(15)]).contains(rate) else { return }
+        requestedFPS = rate
+        updateRateIfNeeded()
+    }
+
+    private func updateRateIfNeeded() {
+        guard !closed, rateTask == nil, let stream, requestedFPS != appliedFPS else { return }
+        rateTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { self.rateTask = nil }
+            while !self.closed, !Task.isCancelled, self.requestedFPS != self.appliedFPS {
+                let rate = self.requestedFPS
+                do {
+                    try await stream.updateConfiguration(self.configuration(rate: rate))
+                    guard !self.closed, !Task.isCancelled else { return }
+                    self.appliedFPS = rate
+                    self.state = "Ao vivo"
+                } catch {
+                    guard !self.closed else { return }
+                    self.requestedFPS = self.appliedFPS
+                    self.state = "Não foi possível alterar FPS"
+                    return
+                }
+            }
+        }
+    }
+
+    func setCrop(_ rect: CGRect) {
+        let bounded = rect.standardized.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+        guard !bounded.isNull, bounded.width >= 0.04, bounded.height >= 0.04 else { return }
+        crop = bounded
+    }
+
+    func resetCrop() { crop = CGRect(x: 0, y: 0, width: 1, height: 1) }
+
+    func cropPreset(_ ratio: CGFloat) {
+        guard let image, image.width > 0, image.height > 0 else { return }
+        let fullRatio = CGFloat(image.width) / CGFloat(image.height)
+        let width = min(1, ratio / fullRatio)
+        let height = min(1, fullRatio / ratio)
+        setCrop(CGRect(x: (1 - width) / 2, y: (1 - height) / 2, width: width, height: height))
+    }
+
+    func displayedImage(_ original: CGImage) -> CGImage {
+        guard cinema, crop.width < 1 || crop.height < 1 else { return original }
+        let width = CGFloat(original.width)
+        let height = CGFloat(original.height)
+        let region = CGRect(x: crop.minX * width, y: crop.minY * height,
+                            width: crop.width * width, height: crop.height * height)
+            .integral.intersection(CGRect(x: 0, y: 0, width: width, height: height))
+        return original.cropping(to: region) ?? original
     }
 
     func sourceStillValid() -> Bool {
@@ -372,6 +471,8 @@ private final class OrbitPinSession: NSObject, ObservableObject, NSWindowDelegat
         closed = true
         task?.cancel()
         task = nil
+        rateTask?.cancel()
+        rateTask = nil
         image = nil
         let old = stream
         let retainedOutput = output
@@ -390,10 +491,12 @@ private final class OrbitPinSession: NSObject, ObservableObject, NSWindowDelegat
 
 private final class OrbitPinStreamOutput: NSObject, SCStreamOutput, SCStreamDelegate {
     let queue = DispatchQueue(label: "com.gabriel2069.orbitdock.pin.stream", qos: .userInitiated)
-    private let onFrame: (CGImage) -> Void
+    private let onFrame: (CGImage, @escaping () -> Void) -> Void
     private let onStop: () -> Void
+    private let pendingLock = NSLock()
+    private var pending = false
 
-    init(onFrame: @escaping (CGImage) -> Void, onStop: @escaping () -> Void) {
+    init(onFrame: @escaping (CGImage, @escaping () -> Void) -> Void, onStop: @escaping () -> Void) {
         self.onFrame = onFrame
         self.onStop = onStop
     }
@@ -406,44 +509,227 @@ private final class OrbitPinStreamOutput: NSObject, SCStreamOutput, SCStreamDele
               let status = attachments.first?[.status] as? Int,
               status == SCFrameStatus.complete.rawValue,
               let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        // Drop frames under load rather than accumulate a UI backlog.
+        pendingLock.lock()
+        guard !pending else { pendingLock.unlock(); return }
+        pending = true
+        pendingLock.unlock()
         var image: CGImage?
         VTCreateCGImageFromCVPixelBuffer(pixelBuffer, options: nil, imageOut: &image)
-        if let image { onFrame(image) }
+        if let image {
+            onFrame(image) { [weak self] in self?.finishFrame() }
+        } else {
+            finishFrame()
+        }
+    }
+
+    private func finishFrame() {
+        pendingLock.lock()
+        pending = false
+        pendingLock.unlock()
     }
 }
 
 private struct OrbitPinContent: View {
     @ObservedObject var session: OrbitPinSession
+    @State private var hovered = false
+    @State private var editingCrop = false
     private let glacier = Color(red: 167/255, green: 201/255, blue: 246/255)
+
     var body: some View {
         VStack(spacing: 0) {
-            ZStack {
-                Color(red: 12/255, green: 16/255, blue: 27/255)
-                if let image = session.image {
-                    Image(decorative: image, scale: 1).resizable().scaledToFit()
-                } else {
-                    VStack(spacing: 8) {
-                        ProgressView().controlSize(.small)
-                        Text(session.state).font(.caption).foregroundStyle(.secondary)
-                    }
+            if session.cinema {
+                cinemaSurface
+            } else {
+                imageSurface
+                HStack(spacing: 9) {
+                    Image(systemName: "pin.fill").foregroundStyle(glacier)
+                    Text(session.entry.title).lineLimit(1).font(.caption.weight(.medium))
+                    Spacer(minLength: 4)
+                    Slider(value: Binding(get: { session.opacity }, set: { session.setOpacity($0) }), in: 0.35...1)
+                        .frame(width: 58).accessibilityLabel("Opacidade")
+                    Button { session.setCinema(true) } label: { Image(systemName: "pip.enter") }
+                        .buttonStyle(.borderless).help("Modo Cinema").accessibilityLabel("Modo Cinema")
+                    originalButton
+                    closeButton
                 }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            HStack(spacing: 9) {
-                Image(systemName: "pin.fill").foregroundStyle(glacier)
-                Text(session.entry.title).lineLimit(1).font(.caption.weight(.medium))
-                Spacer(minLength: 4)
-                Image(systemName: "circle.lefthalf.filled").foregroundStyle(.secondary)
-                Slider(value: Binding(get: { session.opacity }, set: { session.setOpacity($0) }), in: 0.35...1)
-                    .frame(width: 58).accessibilityLabel("Opacidade")
-                Button { session.revealSource() } label: { Image(systemName: "arrow.up.right.square") }
-                    .buttonStyle(.borderless).help("Abrir janela original").accessibilityLabel("Abrir janela original")
-                Button { OrbitPinController.shared.unpin(session.entry.id) } label: { Image(systemName: "xmark") }
-                    .buttonStyle(.borderless).help("Desafixar").accessibilityLabel("Desafixar")
+                .padding(10)
+                .background(Color(red: 23/255, green: 33/255, blue: 49/255))
             }
-            .padding(10)
-            .background(Color(red: 23/255, green: 33/255, blue: 49/255))
         }
         .preferredColorScheme(.dark)
+    }
+
+    private var imageSurface: some View {
+        ZStack {
+            Color.black
+            if let image = session.image {
+                Image(decorative: session.displayedImage(image), scale: 1).resizable().scaledToFit()
+            } else {
+                VStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text(session.state).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var cinemaSurface: some View {
+        VStack(spacing: 0) {
+            ZStack(alignment: .bottom) {
+                if editingCrop, let image = session.image {
+                    OrbitPinCropEditor(image: image, initial: session.crop) { rect in
+                        session.setCrop(rect)
+                    }
+                } else {
+                    imageSurface
+                }
+                if !editingCrop && (hovered || session.image == nil) {
+                    VStack {
+                        HStack {
+                            Label("Cinema", systemImage: "pip.fill").font(.caption.weight(.semibold))
+                            Spacer()
+                            Text(session.state == "Ao vivo" && session.appliedFPS > 0 ? "\(session.appliedFPS) FPS alvo" : session.state)
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                        .padding(9)
+                        .background(Color.black.opacity(0.66))
+                        Spacer(minLength: 0)
+                        cinemaControls
+                    }
+                }
+            }
+            if editingCrop {
+                HStack(spacing: 10) {
+                    Text("Arraste para selecionar o vídeo").font(.caption).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Button("16:9") { session.cropPreset(16.0 / 9.0); editingCrop = false }
+                        .buttonStyle(.borderless)
+                    Button("Limpar") { session.resetCrop(); editingCrop = false }
+                        .buttonStyle(.borderless)
+                    Button("Concluir") { editingCrop = false }.buttonStyle(.borderedProminent)
+                }
+                .padding(8)
+                .background(Color.black)
+            }
+        }
+        .background(Color.black)
+        .onHover { hovered = $0 }
+        .contextMenu {
+            Button("Voltar à janela completa") { editingCrop = false; session.setCinema(false) }
+            Button("Recortar vídeo") { editingCrop = true }.disabled(session.image == nil)
+            Button("Restaurar imagem inteira") { session.resetCrop(); editingCrop = false }
+            Divider()
+            Button("30 FPS (equilibrado)") { session.setRate(30) }
+            Button("60 FPS (fluido)") { session.setRate(60) }
+            Divider()
+            Button("Abrir original") { session.revealSource() }
+            Button("Desafixar") { OrbitPinController.shared.unpin(session.entry.id) }
+        }
+    }
+
+    private var cinemaControls: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                ratePicker
+                cropButton
+                Button { session.setCinema(false) } label: { Image(systemName: "pip.exit") }
+                    .buttonStyle(.borderless).help("Janela completa").accessibilityLabel("Janela completa")
+                Spacer(minLength: 2)
+                originalButton
+                closeButton
+            }
+            HStack(spacing: 8) {
+                cropButton
+                originalButton
+                closeButton
+            }
+        }
+        .padding(10)
+        .background(Color.black.opacity(0.76))
+    }
+
+    private var ratePicker: some View {
+        Picker("FPS", selection: Binding(get: { session.requestedFPS }, set: { session.setRate($0) })) {
+            Text("30").tag(Int32(30))
+            Text("60").tag(Int32(60))
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .frame(width: 76)
+        .help("Taxa de captura desejada")
+        .accessibilityLabel("Taxa de captura")
+    }
+
+    private var cropButton: some View {
+        Button { editingCrop = true } label: { Image(systemName: "crop") }
+            .buttonStyle(.borderless).disabled(session.image == nil)
+            .help("Recortar vídeo").accessibilityLabel("Recortar vídeo")
+    }
+
+    private var originalButton: some View {
+        Button { session.revealSource() } label: { Image(systemName: "arrow.up.right.square") }
+            .buttonStyle(.borderless).help("Abrir janela original").accessibilityLabel("Abrir janela original")
+    }
+
+    private var closeButton: some View {
+        Button { OrbitPinController.shared.unpin(session.entry.id) } label: { Image(systemName: "xmark") }
+            .buttonStyle(.borderless).help("Desafixar").accessibilityLabel("Desafixar")
+    }
+}
+
+private struct OrbitPinCropEditor: View {
+    let image: CGImage
+    let initial: CGRect
+    let onChange: (CGRect) -> Void
+    @State private var selection: CGRect?
+    private let glacier = Color(red: 167/255, green: 201/255, blue: 246/255)
+
+    var body: some View {
+        GeometryReader { proxy in
+            let ratio = CGFloat(image.width) / CGFloat(max(1, image.height))
+            let width = min(proxy.size.width, proxy.size.height * ratio)
+            let height = width / ratio
+            let rect = selection ?? initial
+            ZStack {
+                Image(decorative: image, scale: 1).resizable()
+                    .frame(width: width, height: height)
+                Path { path in
+                    path.addRect(CGRect(x: 0, y: 0, width: width, height: height))
+                    path.addRect(CGRect(x: rect.minX * width, y: rect.minY * height,
+                                        width: rect.width * width, height: rect.height * height))
+                }.fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
+                Rectangle().strokeBorder(glacier, lineWidth: 2)
+                    .frame(width: rect.width * width, height: rect.height * height)
+                    .position(x: rect.midX * width, y: rect.midY * height)
+            }
+            .frame(width: width, height: height)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .local)
+                .onChanged { value in
+                    guard width > 0, height > 0 else { return }
+                    selection = normalized(value.startLocation, value.location, width: width, height: height)
+                }
+                .onEnded { value in
+                    guard width > 0, height > 0 else { return }
+                    let rect = normalized(value.startLocation, value.location, width: width, height: height)
+                    if rect.width >= 0.04 && rect.height >= 0.04 {
+                        selection = rect
+                        onChange(rect)
+                    } else { selection = nil }
+                })
+            .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+        }
+        .background(Color.black)
+    }
+
+    private func normalized(_ a: CGPoint, _ b: CGPoint, width: CGFloat, height: CGFloat) -> CGRect {
+        let x1 = min(1, max(0, a.x / width))
+        let y1 = min(1, max(0, a.y / height))
+        let x2 = min(1, max(0, b.x / width))
+        let y2 = min(1, max(0, b.y / height))
+        return CGRect(x: min(x1, x2), y: min(y1, y2), width: abs(x2 - x1), height: abs(y2 - y1))
     }
 }
 
@@ -460,7 +746,7 @@ struct OrbitPinSettingsView: View {
             .settingsAnnotation("⌃⌥⌘P fixa ou desafixa a janela ativa. Também disponível no menu da miniatura.")
             .onChange(of: shortcutEnabled) { _ in pins.configureShortcut() }
 
-            Text("Espelhamento ao vivo, somente visual. Clique no botão de abrir para interagir com a janela original. Até quatro janelas; a captura termina ao desafixar, bloquear ou suspender o Mac.")
+            Text("Espelhamento ao vivo, somente visual. Modo Cinema: recorte manual, 30/60 FPS alvo e controles recolhidos. O áudio e a reprodução ficam no aplicativo original. Até quatro janelas; a captura termina ao desafixar, bloquear ou suspender o Mac.")
                 .font(.caption).foregroundStyle(.secondary)
             if shortcutEnabled && !pins.shortcutAvailable {
                 Text("Atalho indisponível. Use o menu Orbit Pin.").font(.caption).foregroundStyle(.orange)

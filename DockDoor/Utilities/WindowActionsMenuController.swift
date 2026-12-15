@@ -86,8 +86,18 @@ final class WindowActionsMenuController: NSObject, NSMenuDelegate {
             pin.representedObject = window
             pin.image = NSImage(systemSymbolName: "pin", accessibilityDescription: nil)
             submenu.addItem(pin)
+            let video = NSMenuItem(title: "Fixar vídeo (modo Cinema)", action: #selector(pinCinema(_:)), keyEquivalent: "")
+            video.target = self
+            video.representedObject = window
+            video.image = NSImage(systemSymbolName: "pip", accessibilityDescription: nil)
+            submenu.addItem(video)
         }
         return submenu
+    }
+
+    @objc private func pinCinema(_ sender: NSMenuItem) {
+        guard let window = sender.representedObject as? WindowInfo else { return }
+        Task { @MainActor in OrbitPinController.shared.pinVideo(window) }
     }
 
     @objc private func togglePin(_ sender: NSMenuItem) {
