@@ -6,8 +6,7 @@ import ScreenCaptureKit
 import SwiftUI
 import VideoToolbox
 
-// A pin is a local, read-only mirror, never a mutation of another app's
-// window level. Keep its stream separate from hover-preview lifetimes.
+// Original-window Pin uses public AX raise actions. Cinema alone uses a capture stream.
 @MainActor
 final class OrbitPinController: NSObject, ObservableObject, NSMenuDelegate {
     static let shared = OrbitPinController()
@@ -20,12 +19,16 @@ final class OrbitPinController: NSObject, ObservableObject, NSMenuDelegate {
         let id: Key
         let title: String
         let appName: String
+        let cinema: Bool
+        var modeName: String { cinema ? "Cinema" : "Janela original" }
     }
 
     @Published private(set) var entries: [Entry] = []
     @Published private(set) var shortcutAvailable = false
     @Published private(set) var message = ""
     private var sessions: [Key: OrbitPinSession] = [:]
+    private var original: OriginalPinSession?
+    private var originalTimer: Timer?
     private var hotKey: EventHotKeyRef?
     private var handler: EventHandlerRef?
     private var watchdog: Timer?
@@ -94,7 +97,7 @@ final class OrbitPinController: NSObject, ObservableObject, NSMenuDelegate {
     }
 
     func isPinned(_ window: WindowInfo) -> Bool {
-        sessions[key(for: window)] != nil
+        original?.entry.id == key(for: window)
     }
 
     private func key(for window: WindowInfo) -> Key {
@@ -103,19 +106,63 @@ final class OrbitPinController: NSObject, ObservableObject, NSMenuDelegate {
 
     func toggle(_ window: WindowInfo) {
         let key = key(for: window)
-        if sessions[key] != nil { unpin(key); return }
-        pin(window, cinema: false)
+        if original?.entry.id == key { unpin(key); return }
+        pinOriginal(window)
+    }
+
+    func pinOriginal(_ window: WindowInfo) {
+        let key = key(for: window)
+        guard active, AXIsProcessTrusted(), !window.isWindowlessApp, !window.isMinimized,
+              !window.isHidden, key.windowID != 0, !window.ownerApp.isTerminated,
+              key.pid != ProcessInfo.processInfo.processIdentifier,
+              !WindowUtil.isAppFiltered(window.app), !WindowUtil.isAppFiltered(window.ownerApp),
+              (try? window.axElement.cgWindowId()) == key.windowID else {
+            report("Permita Acessibilidade e selecione uma janela original visível.")
+            return
+        }
+        if original?.entry.id == key { return }
+        let name = window.app.localizedName ?? "Aplicativo"
+        let title = window.windowName.flatMap { $0.isEmpty ? nil : $0 } ?? name
+        let entry = Entry(id: key, title: title, appName: name, cinema: false)
+        let candidate = OriginalPinSession(entry: entry, source: window)
+        guard candidate.raise() == .success else {
+            report("O aplicativo não aceitou a ação de elevar a janela original.")
+            return
+        }
+
+        // One original avoids a z-order fight between multiple overlapping pins.
+        if let previous = original { unpin(previous.entry.id) }
+        if sessions[key] != nil { unpin(key) }
+        original = candidate
+        entries.append(entry)
+        message = ""
+        let timer = Timer(timeInterval: 0.4, repeats: true) { _ in
+            Task { @MainActor in OrbitPinController.shared.refreshOriginal() }
+        }
+        timer.tolerance = 0.08
+        originalTimer = timer
+        RunLoop.main.add(timer, forMode: .default)
+    }
+
+    private func refreshOriginal() {
+        guard let original else { return }
+        switch original.refresh() {
+        case .ok:
+            if message == OriginalPinSession.coveredMessage { message = "" }
+        case .covered:
+            if message != OriginalPinSession.coveredMessage { message = OriginalPinSession.coveredMessage }
+        case .gone:
+            unpin(original.entry.id)
+            message = "A janela original não está mais disponível ou a permissão de Acessibilidade foi retirada."
+        }
     }
 
     func pinVideo(_ window: WindowInfo) {
-        if let existing = sessions[key(for: window)] {
-            existing.setCinema(true)
-            return
-        }
-        pin(window, cinema: true)
+        if sessions[key(for: window)] != nil { return }
+        pinCinema(window)
     }
 
-    private func pin(_ window: WindowInfo, cinema: Bool) {
+    private func pinCinema(_ window: WindowInfo) {
         let key = key(for: window)
         guard active, !window.isWindowlessApp, !window.isMinimized, !window.isHidden,
               key.windowID != 0, key.pid != ProcessInfo.processInfo.processIdentifier,
@@ -135,8 +182,9 @@ final class OrbitPinController: NSObject, ObservableObject, NSMenuDelegate {
 
         let name = window.app.localizedName ?? "Aplicativo"
         let title = window.windowName.flatMap { $0.isEmpty ? nil : $0 } ?? name
-        let entry = Entry(id: key, title: title, appName: name)
-        let session = OrbitPinSession(entry: entry, source: window, cinema: cinema) { [weak self] key, reason in
+        if original?.entry.id == key { unpin(key) }
+        let entry = Entry(id: key, title: title, appName: name, cinema: true)
+        let session = OrbitPinSession(entry: entry, source: window, cinema: true) { [weak self] key, reason in
             guard let self else { return }
             self.unpin(key)
             if let reason { self.message = reason }
@@ -144,11 +192,19 @@ final class OrbitPinController: NSObject, ObservableObject, NSMenuDelegate {
         sessions[key] = session
         entries.append(entry)
         message = ""
-        session.open(index: entries.count - 1)
+        session.open(index: sessions.count - 1)
         startWatchdog()
     }
 
     func unpin(_ key: Key) {
+        if original?.entry.id == key {
+            originalTimer?.invalidate()
+            originalTimer = nil
+            original = nil
+            entries.removeAll { $0.id == key }
+            if message == OriginalPinSession.coveredMessage { message = "" }
+            return
+        }
         guard let session = sessions.removeValue(forKey: key) else { return }
         entries.removeAll { $0.id == key }
         session.close()
@@ -159,6 +215,7 @@ final class OrbitPinController: NSObject, ObservableObject, NSMenuDelegate {
     }
 
     func unpinAll() {
+        if let original { unpin(original.entry.id) }
         for key in Array(sessions.keys) { unpin(key) }
     }
 
@@ -175,10 +232,13 @@ final class OrbitPinController: NSObject, ObservableObject, NSMenuDelegate {
     }
 
     func enforcePrivacy() {
+        if let original, !AXIsProcessTrusted() || WindowUtil.isAppFiltered(original.source.app) || WindowUtil.isAppFiltered(original.source.ownerApp) {
+            unpin(original.entry.id)
+        }
         guard !sessions.isEmpty else { return }
         if !WindowUtil.shouldCaptureWindowImages() || !CGPreflightScreenCaptureAccess() {
-            unpinAll()
-            message = "Captura desativada. Janelas fixadas encerradas."
+            for key in Array(sessions.keys) { unpin(key) }
+            message = "Captura desativada. Sessões Cinema encerradas."
             return
         }
         for session in Array(sessions.values) {
@@ -225,7 +285,7 @@ final class OrbitPinController: NSObject, ObservableObject, NSMenuDelegate {
             menu.addItem(item)
         }
         for entry in entries {
-            let item = NSMenuItem(title: "Desafixar \(entry.title)", action: #selector(unpinAction(_:)), keyEquivalent: "")
+            let item = NSMenuItem(title: "Desafixar \(entry.title) · \(entry.modeName)", action: #selector(unpinAction(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = entry.id
             item.image = NSImage(systemSymbolName: "pin.slash", accessibilityDescription: nil)
@@ -250,6 +310,76 @@ final class OrbitPinController: NSObject, ObservableObject, NSMenuDelegate {
     @objc private func unpinAction(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? Key else { return }
         unpin(key)
+    }
+}
+
+// Inspired by TopPin's AX-only fallback (MIT, EnjoyFX/TopPin).
+// Unlike a floating layer, AXRaise is best effort and does not change WindowServer levels.
+@MainActor
+private final class OriginalPinSession {
+    enum Result { case ok, covered, gone }
+    static let coveredMessage = "O macOS não manteve a janela acima de todas as outras. O Pin continuará tentando sem roubar o foco."
+    let entry: OrbitPinController.Entry
+    let source: WindowInfo
+    private var ticks = 0
+    private var coveredTicks = 0
+
+    init(entry: OrbitPinController.Entry, source: WindowInfo) {
+        self.entry = entry
+        self.source = source
+    }
+
+    func raise() -> AXError {
+        // Limit the latency of the AX IPC to an unresponsive window.
+        let element = source.axElement
+        _ = AXUIElementSetMessagingTimeout(element, 0.15)
+        defer { _ = AXUIElementSetMessagingTimeout(element, 0) }
+        return AXUIElementPerformAction(element, kAXRaiseAction as CFString)
+    }
+
+    func refresh() -> Result {
+        guard AXIsProcessTrusted(), !source.ownerApp.isTerminated, !source.ownerApp.isHidden,
+              !WindowUtil.isAppFiltered(source.app), !WindowUtil.isAppFiltered(source.ownerApp) else { return .gone }
+        ticks += 1
+        if ticks % 4 == 0 {
+            // A different Space can temporarily hide a window; only remove on actual invalidation.
+            let element = source.axElement
+            _ = AXUIElementSetMessagingTimeout(element, 0.15)
+            var value: CFTypeRef?
+            let status = AXUIElementCopyAttributeValue(element, kAXMinimizedAttribute as CFString, &value)
+            _ = AXUIElementSetMessagingTimeout(element, 0)
+            if status == .invalidUIElement || (status == .success && (value as? Bool) == true) { return .gone }
+            if status == .success, let id = try? element.cgWindowId(), id != entry.id.windowID { return .gone }
+        }
+        guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]],
+              let index = windows.firstIndex(where: {
+                  ($0[kCGWindowNumber as String] as? NSNumber)?.uint32Value == entry.id.windowID &&
+                  ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == entry.id.pid
+              }),
+              let bounds = windowBounds(windows[index]) else {
+            coveredTicks = 0
+            return .ok
+        }
+        let level = (windows[index][kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0
+        let covered = windows.prefix(index).contains { item in
+            // Never fight menu bars, floating palettes, the Dock or system overlays.
+            guard (item[kCGWindowLayer as String] as? NSNumber)?.intValue == level,
+                  let other = windowBounds(item),
+                  (item[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1 > 0.05 else { return false }
+            let overlap = bounds.intersection(other)
+            return !overlap.isNull && overlap.width >= 2 && overlap.height >= 2
+        }
+        guard covered else { coveredTicks = 0; return .ok }
+        coveredTicks = min(coveredTicks + 1, 10)
+        let result = raise()
+        if result == .invalidUIElement { return .gone }
+        // Do not activate the owning app or synthesize clicks/keystrokes.
+        return coveredTicks >= 5 || (result != .success && result != .cannotComplete) ? .covered : .ok
+    }
+
+    private func windowBounds(_ item: [String: Any]) -> CGRect? {
+        guard let raw = item[kCGWindowBounds as String] as? [String: Any] else { return nil }
+        return CGRect(dictionaryRepresentation: raw as CFDictionary)
     }
 }
 
@@ -617,7 +747,7 @@ private struct OrbitPinContent: View {
         .background(Color.black)
         .onHover { hovered = $0 }
         .contextMenu {
-            Button("Voltar à janela completa") { editingCrop = false; session.setCinema(false) }
+            Button("Fixar janela original") { editingCrop = false; OrbitPinController.shared.pinOriginal(session.source) }
             Button("Recortar vídeo") { editingCrop = true }.disabled(session.image == nil)
             Button("Restaurar imagem inteira") { session.resetCrop(); editingCrop = false }
             Divider()
@@ -634,8 +764,8 @@ private struct OrbitPinContent: View {
             HStack(spacing: 12) {
                 ratePicker
                 cropButton
-                Button { session.setCinema(false) } label: { Image(systemName: "pip.exit") }
-                    .buttonStyle(.borderless).help("Janela completa").accessibilityLabel("Janela completa")
+                Button { OrbitPinController.shared.pinOriginal(session.source) } label: { Image(systemName: "pip.exit") }
+                    .buttonStyle(.borderless).help("Fixar janela original").accessibilityLabel("Fixar janela original")
                 Spacer(minLength: 2)
                 originalButton
                 closeButton
@@ -746,7 +876,7 @@ struct OrbitPinSettingsView: View {
             .settingsAnnotation("⌃⌥⌘P fixa ou desafixa a janela ativa. Também disponível no menu da miniatura.")
             .onChange(of: shortcutEnabled) { _ in pins.configureShortcut() }
 
-            Text("Espelhamento ao vivo, somente visual. Modo Cinema: recorte manual, 30/60 FPS alvo e controles recolhidos. O áudio e a reprodução ficam no aplicativo original. Até quatro janelas; a captura termina ao desafixar, bloquear ou suspender o Mac.")
+            Text("Pin mantém uma janela original por Acessibilidade, sem captura nem ativação forçada; o resultado depende do aplicativo e pode haver sobreposição momentânea. Cinema é independente: até quatro espelhos com recorte manual e 30/60 FPS alvo. Ambos encerram ao bloquear ou suspender o Mac.")
                 .font(.caption).foregroundStyle(.secondary)
             if shortcutEnabled && !pins.shortcutAvailable {
                 Text("Atalho indisponível. Use o menu Orbit Pin.").font(.caption).foregroundStyle(.orange)
@@ -755,8 +885,13 @@ struct OrbitPinSettingsView: View {
                 Text("Nenhuma janela fixada").font(.caption).foregroundStyle(.secondary)
             }
             ForEach(pins.entries) { entry in
-                LabeledContent(entry.title) {
+                LabeledContent {
                     Button("Desafixar") { pins.unpin(entry.id) }.buttonStyle(.settings)
+                } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(entry.title).lineLimit(1)
+                        Text(entry.modeName).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
             if !pins.entries.isEmpty {

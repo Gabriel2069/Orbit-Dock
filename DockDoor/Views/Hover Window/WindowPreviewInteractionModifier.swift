@@ -154,7 +154,7 @@ struct WindowActionsMenuContent: View {
             Button {
                 OrbitPinController.shared.toggle(windowInfo)
             } label: {
-                Label(OrbitPinController.shared.isPinned(windowInfo) ? "Desafixar janela" : "Fixar acima das outras janelas", systemImage: "pin")
+                Label(OrbitPinController.shared.isPinned(windowInfo) ? "Desafixar janela" : "Fixar janela original", systemImage: "pin")
             }
             Button { OrbitPinController.shared.pinVideo(windowInfo) } label: {
                 Label("Fixar vídeo (modo Cinema)", systemImage: "pip")

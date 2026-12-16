@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION=1.2.8
+VERSION=1.2.9
 mkdir -p build
 # Test the portable dependency gate before spending time on the macOS build.
 printf 'DockDoor:\n\t/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit (compatibility version 1.0.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0)\n\t@rpath/libswift_Concurrency.dylib (compatibility version 1.0.0)\n' | awk -f scripts/verify-ui-dependencies.awk
@@ -52,6 +52,7 @@ xcrun clang -dynamiclib -arch arm64 -mmacosx-version-min=13.0 -O2 -fobjc-arc -fb
   -framework CoreFoundation -Wl,-install_name,@rpath/OrbitMediaBridge.dylib -o "$HELPER"
 cp "$MEDIA_SOURCE/Sources/MediaRemoteAdapter/Resources/run.pl" "$SCRIPT"
 cp licenses/mediaremote-adapter-BSD-3-Clause.txt "$APP/Contents/Resources/"
+cp licenses/TopPin-MIT.txt "$APP/Contents/Resources/"
 codesign --force --sign - "$HELPER"
 sha() { shasum -a 256 "$1" | awk '{print $1}'; }
 PLIST="$APP/Contents/Info.plist"
