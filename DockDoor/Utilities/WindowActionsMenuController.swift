@@ -81,7 +81,7 @@ final class WindowActionsMenuController: NSObject, NSMenuDelegate {
         }
         if !window.isWindowlessApp {
             submenu.addItem(.separator())
-            let pin = NSMenuItem(title: OrbitPinController.shared.isPinned(window) ? "Desafixar janela" : "Fixar acima das outras janelas", action: #selector(togglePin(_:)), keyEquivalent: "")
+            let pin = NSMenuItem(title: "Fixar/desafixar janela", action: #selector(togglePin(_:)), keyEquivalent: "")
             pin.target = self
             pin.representedObject = window
             pin.image = NSImage(systemSymbolName: "pin", accessibilityDescription: nil)

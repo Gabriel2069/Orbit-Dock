@@ -11,3 +11,6 @@ Base 6ef614fceda38a4e42c15421691f9b30a123db63 / 1.2.6. Implementação independe
 
 ## Orbit Pin Cinema 1.2.8
 Base 1a2ec62f778a3735e9611510eb8c38c153807fa5. Cinema direto no menu e nas miniaturas; seleção manual normalizada sobre o quadro integral, preset central 16:9 e reset; recorte visual em memória, não recorte do SCStream. Captura solicitada 30 FPS até 1920px ou 60 FPS até 1280px, alterações serializadas com updateConfiguration, limite de uma entrega pendente para UI; sob carga, descarta quadros. Taxa alvo não é medição de FPS. Controles sobrepostos recolhidos fora do hover, menu contextual como alternativa. Sem áudio duplicado, automação de players ou promessa de DRM. Mantidas as regras de privacidade e encerramento. Não modifica miniaturas além de acrescentar ação contextual. 1.2.7 estava na fila e 1.2.8 incorpora seu código; build e teste físico pendentes.
+
+### Correção do build 1.2.8
+Run 49643307877, tentativa 4: runner Xcode 27 alocado; compilador encontrou chamada síncrona a isPinned (MainActor) na montagem não isolada do menu AppKit. Rótulo do comando passa a explicitar a alternância sem consultar estado isolado; a ação já executa no MainActor. Não altera captura, menus contextuais SwiftUI, permissões ou empacotamento. Versão 1.2.8 ainda inédita; nova compilação necessária.
